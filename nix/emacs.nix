@@ -70,8 +70,6 @@ emacsPkgs.emacsWithPackages (
     treesit-auto # auto-remap classic modes to built-in *-ts-modes, with fallback
     web-mode # classic JSX/TSX/HTML editing
     aidermacs
-    shell-maker
-    copilot-chat
     yaml-mode
     yasnippet
 
