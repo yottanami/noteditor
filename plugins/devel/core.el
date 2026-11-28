@@ -151,12 +151,30 @@ depend on whether tree-sitter remapping succeeded."
     (setq lsp-enable-on-type-formatting nil)
     ;; Route diagnostics through flycheck (configured below).
     (setq lsp-diagnostics-provider :flycheck)
+    ;; No Copilot in noteditor (ideas#956).  lsp-mode's package autoloads
+    ;; define `lsp-copilot-login' and `lsp-copilot-check-status' at startup,
+    ;; long before lsp-mode loads; unbind them here so M-x never offers them.
+    (mapatoms (lambda (sym)
+                (when (and (string-prefix-p "lsp-copilot-" (symbol-name sym))
+                           (autoloadp (symbol-function sym)))
+                  (fmakunbound sym))))
     :bind (:map lsp-mode-map
                 ;; xref's `M-.'/`M-?' already work via lsp's xref backend; make
                 ;; the intent explicit and add a mnemonic references binding.
                 ("M-." . lsp-find-definition)
                 ("M-?" . lsp-find-references))
     :config
+    ;; The rest of the Copilot cleanup (ideas#956) needs lsp-mode loaded:
+    ;; don't load its bundled client when a server starts, and drop the
+    ;; `lsp-copilot-ls-*?' message predicates that lsp-protocol defines,
+    ;; which only lsp-copilot.el uses.  `remq', not `delq', so the
+    ;; defcustom's default list isn't edited in place.
+    (setq lsp-client-packages (remq 'lsp-copilot lsp-client-packages))
+    (unless (featurep 'lsp-copilot)
+      (mapatoms (lambda (sym)
+                  (when (and (fboundp sym)
+                             (string-prefix-p "lsp-copilot-" (symbol-name sym)))
+                    (fmakunbound sym)))))
     (add-to-list 'lsp-language-id-configuration '(nix-mode . "nix"))
     (lsp-register-client
      (make-lsp-client :new-connection (lsp-stdio-connection '("nixd"))
