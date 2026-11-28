@@ -157,6 +157,17 @@ depend on whether tree-sitter remapping succeeded."
                 ("M-." . lsp-find-definition)
                 ("M-?" . lsp-find-references))
     :config
+    ;; No Copilot in noteditor (ideas#956): don't load lsp-mode's bundled
+    ;; client when a server starts, and drop what is left of it: the
+    ;; autoloaded commands (so M-x doesn't offer them) and the
+    ;; `lsp-copilot-ls-*?' message predicates from lsp-protocol, which only
+    ;; lsp-copilot.el uses.
+    (setq lsp-client-packages (delq 'lsp-copilot lsp-client-packages))
+    (unless (featurep 'lsp-copilot)
+      (mapatoms (lambda (sym)
+                  (when (and (fboundp sym)
+                             (string-prefix-p "lsp-copilot-" (symbol-name sym)))
+                    (fmakunbound sym)))))
     (add-to-list 'lsp-language-id-configuration '(nix-mode . "nix"))
     (lsp-register-client
      (make-lsp-client :new-connection (lsp-stdio-connection '("nixd"))
