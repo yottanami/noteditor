@@ -241,49 +241,188 @@ evaluation and lists the valid names.
 | =NOTEDITOR_DEBUG=       | =true= to abort loudly on load errors                |
 | =NOTEDITOR_JDTLS_HOME=  | Java LSP (jdtls) install dir (set by the launcher)   |
 
-** Keybindings
-*** Fast dial keybindings
-| =s-d= | Launch applications |
-| =s-x= | Terminal            |
-| =s-l= | Screen lock         |
-| =s-s= | Screenshot app      |
-| =s-m= | Media player        |
-| =s-b= | Browser             |
-| =s-e= | File manager        |
+** Plugins
+What each plugin gives you and how to start using it, by category. Their
+Emacs packages and tools are listed in [[file:docs/plugins.org][docs/plugins.org]]. To switch one off,
+see [[*Choosing plugins]].
 
-Each runs the app set for it: see [[*Default apps]].
+Each plugin loads in one session or both. Most load only in the editor
+(=noteditor=); the window manager session (=noteditor-wm=) loads =core=, =wm=,
+=theme= and =org=. Keys written =s-= use the Super (Windows) key.
 
-*** Workspace and window keybindings
-| =s-a=        | Pick any open buffer/app and jump to its workspace |
-| =s-w=        | Switch workspace interactively                     |
-| =s-0=..=s-9= | Switch to workspace by number                      |
-| =s-o=        | Switch to other window                             |
-| =s-r=        | Reset (exit char-mode and fullscreen)              |
-| =s-g=        | Keyboard quit                                      |
-| =s-<f5>=     | Force a display re-detection cycle (see below)     |
+*** core
+**** core
+The package layer that every other plugin is built on: it activates the
+Emacs packages Nix put in the build, so nothing is downloaded at run time.
+There's nothing to use directly, and it can't be turned off.
 
-*** Other keybindings
-| =s-t= |  tab-bar-mode  |
+*** editor
+**** basics
+Editing basics for the editor: file completion with =ido=, line numbers,
+paired brackets and a cleaner mode line (=smart-mode-line=). Search runs
+through =ctrlf=, which =ctrlf-mode= turns on in place of the built-in
+isearch.
 
-** IDE features
-The =ide= plugin and the language plugins make noteditor a multi-language IDE.
-Open a file and its language server and tree-sitter mode start on their own.
+| =s-j=     | Jump to a word on screen (=avy-goto-word-1=)               |
+| =C-<tab>= | Jump to another window (=ace-window=)                      |
+| =C-x C-k= | Kill every buffer (=kill-all-buffers=); unsaved ones ask first |
 
-The languages: *C/C++*, *Python*, *Ruby*, *Java*, *TypeScript*, *JavaScript*
-and *Nix*. Each gets LSP (=lsp-mode=), tree-sitter highlighting (the built-in
-=*-ts-mode=) and, where there is one, debugging (=dap-mode=). Every language
-server comes from nixpkgs with the package; nothing is installed at run time.
+=M-x treemacs= opens a file tree. The plugin also brings the login shell's
+=PATH= into Emacs, with the tools noteditor ships kept in front.
 
-| =M-.=     | Jump to definition                 |
-| =M-?=     | Find references                    |
-| =M-,=     | Jump back                          |
-| =C-c l=   | LSP command prefix                 |
-| =C-x g=   | Magit status                       |
-| =C-c a=   | AI assistant (aidermacs) menu      |
-Diagnostics from LSP show on the fly through =flycheck=.
+**** project
+Projects with =projectile=: find files, switch projects and search across a
+project with ag or ripgrep (=fd= and =ag= come with it).
 
-** Displays
-The =wm= plugin reconfigures displays when a monitor is connected or
-disconnected. Some docks send no hot-plug event when only the monitor cable
-is replugged, which leaves an output "connected" with no signal; =s-<f5>=
-forces a re-detection without touching the cable.
+| =s-p= | Projectile's command map (=projectile-command-map=) |
+| =C-c p= | The same map                                      |
+
+Press =C-h= after =s-p= to list what follows it. To have projectile
+find your projects on its own, set where they live in =user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq projectile-project-search-path '("~/src"))
+#+END_SRC
+=M-x treemacs-projectile= adds a project to the file tree.
+
+**** git
+Git with =magit=, and change markers in the margin of every file under
+version control (=diff-hl=, on everywhere).
+
+| =C-x g= | Magit status for the current repository (=magit-status=) |
+
+**** ide
+LSP, completion, linting and debugging for the language plugins below. Open
+a file in one of those languages and its language server starts on its own;
+diagnostics show as you type through =flycheck=, and completion pops up
+through =company=. Which languages get LSP and tree-sitter is
+=noteditor-devel-languages= (see [[*Choosing plugins]]).
+
+| =M-.=   | Jump to definition (=lsp-find-definition=)          |
+| =M-?=   | Find references (=lsp-find-references=)             |
+| =C-c l= | LSP command prefix (=lsp-keymap-prefix=)            |
+
+In the completion popup:
+
+| =M-n= / =M-p= | Next / previous candidate (=company-select-next=, =company-select-previous=) |
+| =TAB=         | Complete, or cycle (=company-complete-common-or-cycle=)                     |
+| =M-d=         | Show the candidate's documentation (=company-show-doc-buffer=)              |
+
+Debugging: =M-x dap-debug= with a language's adapter (Python, Java, C/C++).
+=M-x lsp-treemacs-errors-list= lists the project's errors,
+=M-x helm-lsp-workspace-symbol= searches its symbols, and
+=M-x edbi:open-db-viewer= browses a database.
+
+**** ai
+AI pair programming with [[https://aider.chat][aider]], through =aidermacs=.
+
+| =C-c a= | The aidermacs menu (=aidermacs-transient-menu=)                                              |
+| =C-c f= | Add every file listed in the buffer, one per line, to the session (=aidermacs-add-files-from-current-buffer=) |
+
+Before you start:
+- aider itself isn't in the build. Put it on the launchers' =PATH=, for
+  example with =extraRuntimeInputs = [ pkgs.aider-chat ];= (see
+  [[*Adding tools]]); =aidermacs= runs =aider-ce= or =aider=.
+- The default model is =openai/gpt-5=, so aider needs =OPENAI_API_KEY= in
+  the environment; summaries and commit messages use a free OpenRouter
+  model, which needs =OPENROUTER_API_KEY=. For another model, set
+  =aidermacs-default-model= in =user.el=.
+
+*** web
+**** web
+Modes for web templates and config files: =svelte-mode=, =haml-mode= and
+=yaml-mode= (also for =.yml= files), plus =web-mode= for HTML templates
+(=M-x web-mode=). Svelte files start LSP, which needs the Svelte language
+server (=svelteserver=) on the =PATH=; it isn't in the build, so add it with
+=extraRuntimeInputs= (see [[*Adding tools]]).
+
+*** languages
+Each language plugin brings its language server and, where there is one, a
+debug adapter. They have no keys of their own: open a file and use the =ide=
+keys above.
+
+**** c-cpp
+C and C++ with =clangd= (from =clang-tools=), and debugging through
+=lldb-dap= (=M-x dap-debug=). clangd reads your project's
+=compile_commands.json= when it has one.
+
+**** python
+Python with =pylsp= (=python-lsp-server=), and debugging through =debugpy=
+(=M-x dap-debug=).
+
+**** ruby
+Ruby through =ruby-lsp=. It isn't in the build: add the =ruby-lsp= gem to
+your project (or install it), and the server starts when you open a Ruby
+file there.
+
+**** java
+Java with =jdtls= on JDK 21, and debugging through =dap-java=
+(=M-x dap-debug=). The first time a project opens, jdtls takes a while to
+index it.
+
+**** typescript
+TypeScript and TSX with =typescript-language-server= on Node.js.
+
+**** javascript
+JavaScript with =typescript-language-server= on Node.js.
+
+**** nix
+Nix with =nix-mode= and the =nixd= language server.
+
+*** wm
+**** wm
+The window manager session (=noteditor-wm=, "noteditor" at the login
+screen): EXWM, with workspaces, a system tray and monitors that reconfigure
+as they're plugged in. It starts dunst for notifications, the power manager
+and the network, Bluetooth and sound tray applets, each only if one isn't
+already running; the applets need their services on the host
+(NetworkManager, Bluetooth, PipeWire or PulseAudio, and UPower).
+
+Starting apps (each runs the app set for it; see [[*Default apps]]):
+
+| =s-d= | Launcher; by default a prompt for a command to run |
+| =s-x= | Terminal                                           |
+| =s-b= | Browser                                            |
+| =s-e= | File manager; by default Dired on your home        |
+| =s-m= | Media player                                       |
+| =s-s= | Screenshot                                         |
+| =s-l= | Lock the screen; the default, =dm-tool lock=, needs LightDM |
+
+Workspaces and windows:
+
+| =s-a=          | Pick any open buffer or app and jump to its workspace (=exwm-workspace-switch-to-buffer=) |
+| =s-w=          | Switch workspace (=exwm-workspace-switch=)                                              |
+| =s-0= to =s-9= | Go to workspace 0 to 9                                                                  |
+| =s-o=          | Other window (=other-window=)                                                           |
+| =s-r=          | Reset: leave char mode and fullscreen (=exwm-reset=)                                    |
+| =s-g=          | Quit the current command (=keyboard-quit=)                                              |
+| =s-t=          | Tab bar on or off (=tab-bar-mode=)                                                      |
+| =s-<f5>=       | Detect displays again (=wm/reset-displays=)                                             |
+
+The volume keys use PipeWire's =wpctl= and the brightness keys
+=brightnessctl=; both come from the host, and =brightnessctl= needs write
+access to the backlight (a udev rule for the =video= group).
+
+Displays: monitors are set up again when one is connected or disconnected.
+Some docks send no event when only the monitor cable is replugged, which
+leaves an output "connected" with no picture; =s-<f5>= detects them again
+without touching the cable.
+
+*** theme
+**** theme
+The look: Dracula in the editor and an orange theme with a black mode line
+in the window manager, larger text, and a welcome screen at startup.
+=M-x load-theme= switches to another theme for the session.
+
+*** org
+**** org
+Notes with =org-roam=, in both sessions. It keeps notes in =~/org-roam/= by
+default; to use another directory, and to keep its index up to date as you
+write, put this in =user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq org-roam-directory (file-truename "~/notes"))
+(org-roam-db-autosync-mode)
+#+END_SRC
+Then =M-x org-roam-node-find= opens or creates a note,
+=M-x org-roam-node-insert= links to one and =M-x org-roam-capture= captures a
+new one. Once one of those has loaded org-roam, =M-x org-roam-buffer-toggle=
+shows what links to the current note.

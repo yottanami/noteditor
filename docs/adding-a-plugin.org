@@ -73,12 +73,24 @@ A flake only sees files git knows about:
 $ git add nix/plugins.nix lisp/plugins/todo-marks/core.el
 #+END_SRC
 
-* 5. Regenerate the plugin reference
+* 5. Regenerate the plugin reference, and describe it
 =docs/plugins.org= is generated from the manifest, and a check fails when it's
 out of date:
 #+BEGIN_SRC bash
 $ nix build .#plugins-doc && cp result docs/plugins.org && chmod 644 docs/plugins.org
 $ git add docs/plugins.org
+#+END_SRC
+
+Then say how to use it in the README: every plugin has an entry under its
+category in the README's =Plugins= section, and the =readme-plugins= check
+fails when one is missing. Name only keys and commands your elisp sets (or
+the =M-x= commands its packages give), and anything the user has to do
+first. For =todo-marks=, under =*** editor=:
+#+BEGIN_SRC org
+,**** todo-marks
+=TODO=, =FIXME= and =NOTE= stand out in code (=hl-todo=, on in every
+programming buffer). There are no keys; =M-x hl-todo-next= jumps to the
+next one.
 #+END_SRC
 
 * 6. Check it
