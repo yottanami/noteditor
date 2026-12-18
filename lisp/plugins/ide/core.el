@@ -133,7 +133,13 @@
     :config
     (add-hook 'company-mode-hook 'company-box-mode))
 
-  (pkg/use yasnippet))
+  ;; Snippets in every buffer, from yasnippet-snippets' collection (its
+  ;; autoloads add it when yasnippet loads).  `:defer nil', or the mode never
+  ;; came on (ideas#1174).
+  (pkg/use yasnippet
+    :defer nil
+    :config
+    (yas-global-mode 1)))
 
 (defun ide/enable-languages ()
   "LSP and tree-sitter for the registered languages.
