@@ -63,6 +63,9 @@
       checks = forAllSystems (
         pkgs:
         {
+          # A NixOS VM boots into the session (ideas#1145).
+          session = self.packages.${pkgs.stdenv.hostPlatform.system}.noteditor.tests.session;
+
           # The plugin manifest matches the tree (ideas#1150).
           manifest = pkgs.callPackage ./nix/manifest-check.nix {
             inherit (self.packages.${pkgs.system}) noteditor noteditorEmacs;
