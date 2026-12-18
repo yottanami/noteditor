@@ -546,6 +546,21 @@ in
     touch $out
   '';
 
+  # The TypeScript and Java servers can start (ideas#1175): tsserver (from
+  # TypeScript 5; 7 has none) and the jdtls launcher are on the launcher's
+  # PATH, jdtls gets a Java it accepts (25), and its configuration and
+  # workspace are writable, under the XDG cache.  nix/language-tools.el probes.
+  language-tools = runCommand "noteditor-language-tools" { nativeBuildInputs = [ pkgs.procps ]; } ''
+    export HOME=$(mktemp -d) XDG_CONFIG_HOME= XDG_CACHE_HOME=
+    ${noteditor}/bin/noteditor --batch -l ${./language-tools.el} > log 2>&1 || { cat log; exit 1; }
+    grep -E '^(TOOL|JDTLS-JAVA|DIR)' log
+    for want in 'TOOL tsserver=t' 'TOOL jdtls=t' 'JDTLS-JAVA 25+=t' \
+                'DIR -configuration in-cache=t writable=t' 'DIR -data in-cache=t writable=t'; do
+      grep -qxF "$want" log || { echo "want: $want"; exit 1; }
+    done
+    touch $out
+  '';
+
   # Line numbers in file and text buffers opened after startup, not in
   # special buffers; s-g closes the s-w prompt (whose keymap swallows global
   # keys) and any other prompt (ideas#1176).  The live checks are in the PR.
