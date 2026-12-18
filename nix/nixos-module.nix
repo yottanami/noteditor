@@ -7,82 +7,50 @@
   config,
   lib,
   pkgs,
-  options,
   ...
 }:
 
 let
   cfg = config.programs.noteditor;
+  opts = import ./module-options.nix { inherit lib; };
 
-  # Plugin choices (ideas#1151): one option per category and one per plugin,
-  # each defaulting to the manifest.  Only the ones set in the configuration
-  # are passed to the package, so a plugin's own switch wins over its
-  # category's, as in nix/choices.nix.
-  manifest = import ./plugins.nix;
-  categories = lib.unique (map (p: p.category) manifest);
-  inCategory = c: lib.filter (p: p.category == c) manifest;
-  opts = options.programs.noteditor.plugins;
-  isSet = opt: opt.highestPrio < (lib.mkOptionDefault { }).priority;
-  choices = lib.filterAttrs (_: v: v != { }) (
-    lib.genAttrs categories (
-      c:
-      lib.optionalAttrs (isSet opts.${c}.enable) { enable = cfg.plugins.${c}.enable; }
-      // lib.listToAttrs (
-        lib.concatMap (
-          p:
-          lib.optional (isSet opts.${c}.${p.name}.enable) (
-            lib.nameValuePair p.name { enable = cfg.plugins.${c}.${p.name}.enable; }
-          )
-        ) (inCategory c)
-      )
-    )
-  );
-  package = cfg.package.override { plugins = choices; };
+  # Only the plugin switches the configuration set go to the package, so a
+  # plugin's own switch wins over its category's (ideas#1151); the apps all
+  # go (ideas#1152).  Unknown names are errors listing the known ones.
+  package = cfg.package.override {
+    plugins = opts.pluginChoices cfg.plugins;
+    apps = opts.appChoices cfg.apps;
+  };
+
+  # dunst passes the link to the browser, so the default app (which opens a
+  # new window: "xdg-open https://") becomes plain xdg-open for it.
+  dunstBrowser =
+    if cfg.apps.browser == "xdg-open https://" then
+      "${pkgs.xdg-utils}/bin/xdg-open"
+    else
+      cfg.apps.browser;
 in
 {
+  imports = [
+    # Both live under apps now (ideas#1152).
+    (lib.mkRenamedOptionModule
+      [ "programs" "noteditor" "dunstBrowser" ]
+      [ "programs" "noteditor" "apps" "browser" ]
+    )
+    (lib.mkRenamedOptionModule
+      [ "programs" "noteditor" "enableDunst" ]
+      [ "programs" "noteditor" "apps" "notifications" ]
+    )
+  ];
+
   options.programs.noteditor = {
     enable = lib.mkEnableOption "noteditor, an Emacs/EXWM window manager and IDE";
 
     package = lib.mkPackageOption pkgs "noteditor" { };
 
-    plugins = lib.genAttrs categories (
-      c:
-      {
-        enable = lib.mkOption {
-          type = lib.types.bool;
-          default = lib.any (p: p.default) (inCategory c);
-          description =
-            "Build every plugin in the ${c} category in. A plugin's own option wins over this one."
-            + lib.optionalString (c == "core") " Core can't be turned off.";
-        };
-      }
-      // lib.listToAttrs (
-        map (
-          p:
-          lib.nameValuePair p.name {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = p.default;
-              description = "Build the ${p.name} plugin in: ${p.description}.";
-            };
-          }
-        ) (inCategory c)
-      )
-    );
+    plugins = opts.pluginsOption;
 
-    enableDunst = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Configure and run the Dunst notification daemon for noteditor.";
-    };
-
-    dunstBrowser = lib.mkOption {
-      type = lib.types.str;
-      default = "${pkgs.xdg-utils}/bin/xdg-open";
-      defaultText = lib.literalExpression ''"''${pkgs.xdg-utils}/bin/xdg-open"'';
-      example = lib.literalExpression ''"''${pkgs.brave}/bin/brave --new-tab"'';
-      description = "Command Dunst uses to open links in notifications.";
-    };
+    apps = opts.appsOption;
   };
 
   config = lib.mkIf cfg.enable {
@@ -92,11 +60,11 @@ in
     # (gdm, sddm, lightdm, greetd) via the package's providedSessions.
     services.displayManager.sessionPackages = [ package ];
 
-    services.dunst = lib.mkIf cfg.enableDunst {
+    services.dunst = lib.mkIf cfg.apps.notifications {
       enable = true;
       settings = {
         global = {
-          browser = cfg.dunstBrowser;
+          browser = dunstBrowser;
           follow = "mouse";
           font = "Droid Sans 16";
           format = "<b>%s</b>\\n%b";

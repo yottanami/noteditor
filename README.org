@@ -68,6 +68,41 @@ noteditor.override {
 }
 #+END_SRC
 
+*** Default apps
+What the fast-dial keys and the session start is set in one place,
+=nix/apps.nix=. Every default is free software in nixpkgs:
+
+| App             | Key   | Default                                                  |
+|-----------------+-------+----------------------------------------------------------|
+| =browser=       | =s-b= | =xdg-open https://= (the desktop's default browser)      |
+| =terminal=      | =s-x= | =alacritty=                                              |
+| =launcher=      | =s-d= | empty: Emacs' own prompt, which runs the command typed in |
+| =fileManager=   | =s-e= | empty: Dired on =~=                                      |
+| =screenshot=    | =s-s= | =flameshot gui=                                          |
+| =lock=          | =s-l= | =dm-tool lock= (LightDM's; it isn't bundled)             |
+| =mediaPlayer=   | =s-m= | =xdg-open=                                               |
+| =notifications= |       | =true=: start dunst with the window manager              |
+| =shell=         |       | empty: your =$SHELL=, else bash                          |
+
+At build time:
+#+BEGIN_SRC nix
+noteditor.override { apps.browser = lib.getExe pkgs.firefox; apps.terminal = "xterm"; }
+#+END_SRC
+With the NixOS module: =programs.noteditor.apps.<name>=. The old
+=programs.noteditor.dunstBrowser= and =enableDunst= still work, with a warning:
+they are =apps.browser= and =apps.notifications= now.
+
+At run time, in =user.el=, any of them:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-apps '((terminal . "xterm") (browser . "firefox")))
+#+END_SRC
+Which one wins: =user.el= first, then an app set in Nix (the package's
+=apps= or =programs.noteditor.apps=), then =$TERMINAL=, =$BROWSER= or
+=$MUSIC_PLAYER=, then the default. A Nix app left at its default doesn't
+count as set, so those variables keep working when Nix sets nothing. An unknown name under =apps= or
+=plugins=, in the package or the module, stops evaluation and lists the valid
+names.
+
 *** Environment variables
 | =NOTEDITOR_HOME=        | Pathname of Noteditor (set by the launcher)          |
 | =NOTEDITOR_WM=          | =true= for window-manager mode, =false= for editor   |
@@ -82,6 +117,9 @@ noteditor.override {
 | =s-s= | Screenshot app      |
 | =s-m= | Media player        |
 | =s-b= | Browser             |
+| =s-e= | File manager        |
+
+Each runs the app set for it: see [[*Default apps]].
 
 *** Workspace and window keybindings
 | =s-a=        | Pick any open buffer/app and jump to its workspace |

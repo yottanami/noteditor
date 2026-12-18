@@ -102,12 +102,40 @@ let
           enable = true;
           plugins.web.enable = false;
           plugins.languages.java.enable = false;
+          apps.terminal = "xterm";
+          dunstBrowser = "firefox"; # the old name, now apps.browser
         };
       }
     ];
   };
   nixosPkg = lib.head nixosEval.config.services.displayManager.sessionPackages;
   nixosPlugins = map (p: p.name) nixosPkg.enabledPlugins;
+
+  # A configuration with one typo; whether it evaluates.
+  evalsWith =
+    extra:
+    (builtins.tryEval
+      (nixosSystem {
+        system = pkgs.stdenv.hostPlatform.system;
+        modules = [
+          nixosModule
+          {
+            nixpkgs.overlays = [ overlay ];
+            boot.loader.grub.enable = false;
+            fileSystems."/" = {
+              device = "nodev";
+              fsType = "tmpfs";
+            };
+            system.stateVersion = "25.11";
+            programs.noteditor = {
+              enable = true;
+            }
+            // extra;
+          }
+        ];
+      }).config.system.build.toplevel.drvPath
+    ).success;
+  packageEvalsWith = args: (builtins.tryEval (noteditor.override args).drvPath).success;
 in
 {
   minimal = start "minimal" minimalPkg {
@@ -179,6 +207,15 @@ in
 
   nixos-plugins =
     assert lib.assertMsg (
+      nixosPkg.apps.terminal == "xterm"
+    ) "noteditor: apps.terminal didn't reach the package";
+    assert lib.assertMsg (
+      nixosPkg.apps.browser == "firefox"
+    ) "noteditor: dunstBrowser didn't become apps.browser";
+    assert lib.assertMsg (lib.any (
+      w: lib.hasInfix "dunstBrowser" w
+    ) nixosEval.config.warnings) "noteditor: dunstBrowser gave no deprecation warning";
+    assert lib.assertMsg (
       !(lib.elem "web" nixosPlugins)
     ) "noteditor: plugins.web.enable = false left web in";
     assert lib.assertMsg (
@@ -188,6 +225,123 @@ in
       "noteditor: turning java off took python with it";
     runCommand "noteditor-nixos-plugins" { } ''
       echo "plugins in the module's package: ${lib.concatStringsSep " " nixosPlugins}"
+      echo "apps in the module's package: terminal=${nixosPkg.apps.terminal} browser=${nixosPkg.apps.browser}"
+      touch $out
+    '';
+
+  # Typos fail evaluation, in the package and in the module (ideas#1152 c7).
+  # The messages name the key and the valid ones (see the PR); here, that each
+  # one fails at all, and that the right spelling evaluates.
+  typos =
+    let
+      cases = {
+        "package plugins.languages.java.enabel" = packageEvalsWith {
+          plugins.languages.java.enabel = false;
+        };
+        "package plugins.lanugages.enable" = packageEvalsWith { plugins.lanugages.enable = false; };
+        "package apps.broswer" = packageEvalsWith { apps.broswer = "x"; };
+        "module plugins.languages.java.enabel" = evalsWith { plugins.languages.java.enabel = false; };
+        "module plugins.lanugages.enable" = evalsWith { plugins.lanugages.enable = false; };
+        "module apps.broswer" = evalsWith { apps.broswer = "x"; };
+      };
+      fine = evalsWith {
+        plugins.languages.java.enable = false;
+        apps.browser = "x";
+      };
+      passed = lib.filterAttrs (_: ok: ok) cases;
+    in
+    assert lib.assertMsg fine "noteditor: correctly spelt choices don't evaluate";
+    assert lib.assertMsg (
+      passed == { }
+    ) "noteditor: these typos evaluated: ${lib.concatStringsSep ", " (lib.attrNames passed)}";
+    runCommand "noteditor-typos" { } ''
+      echo "each typo fails evaluation: ${lib.concatStringsSep "; " (lib.attrNames cases)}"
+      touch $out
+    '';
+
+  # Each fast-dial key runs the app it's set to (ideas#1152): noteditor-wm in
+  # batch, each key's command run with `wm/launch' recording instead of
+  # starting anything.  First with the defaults (master's apps), then with
+  # user.el choosing others.
+  app-keys =
+    let
+      probe = pkgs.writeText "app-keys.el" ''
+        (require 'cl-lib)
+        (let (launched)
+          (cl-letf (((symbol-function 'wm/launch) (lambda (c) (push c launched)))
+                    ((symbol-function 'read-shell-command) (lambda (&rest _) "typed-in"))
+                    ((symbol-function 'start-process-shell-command) (lambda (_n _b c) (push (concat "prompt:" c) launched)))
+                    ((symbol-function 'dired) (lambda (d) (push (concat "dired:" d) launched))))
+            (dolist (k '("s-x" "s-b" "s-m" "s-s" "s-l" "s-d" "s-e"))
+              (setq launched nil)
+              (call-interactively (cdr (assoc (kbd k) exwm-input-global-keys)))
+              (princ (format "KEY %s %s\n" k (car launched))))))
+      '';
+    in
+    runCommand "noteditor-app-keys" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export XDG_CONFIG_HOME= TERMINAL= BROWSER= MUSIC_PLAYER=
+      run() {
+        ${noteditor}/bin/noteditor-wm --batch -l ${probe} > log 2>&1 || { cat log; exit 1; }
+        grep '^KEY' log
+      }
+      export HOME=$(mktemp -d)
+      echo "-- defaults"; run > defaults
+      cat defaults
+      diff defaults - <<'EOF'
+      KEY s-x alacritty
+      KEY s-b xdg-open https://
+      KEY s-m xdg-open
+      KEY s-s flameshot gui
+      KEY s-l dm-tool lock
+      KEY s-d prompt:typed-in
+      KEY s-e dired:~
+      EOF
+      export HOME=$(mktemp -d)
+      mkdir -p $HOME/.config/noteditor
+      cat > $HOME/.config/noteditor/user.el <<'EOF'
+      (setq noteditor-apps '((terminal . "xterm") (browser . "firefox") (mediaPlayer . "mpv")
+                             (screenshot . "maim") (lock . "slock") (launcher . "rofi -show drun")
+                             (fileManager . "pcmanfm")))
+      EOF
+      echo "-- user.el"; run > chosen
+      cat chosen
+      diff chosen - <<'EOF'
+      KEY s-x xterm
+      KEY s-b firefox
+      KEY s-m mpv
+      KEY s-s maim
+      KEY s-l slock
+      KEY s-d rofi -show drun
+      KEY s-e pcmanfm
+      EOF
+      touch $out
+    '';
+
+  # Which terminal wins (ideas#1152 c8): user.el, then an app set in Nix,
+  # then $TERMINAL, then the default.  A Nix app left at its default doesn't
+  # count as set.
+  app-precedence =
+    let
+      kitty = noteditor.override { apps.terminal = "kitty"; };
+      probe = ''(princ (format "TERMINAL %s\n" (noteditor-app (quote terminal))))'';
+    in
+    runCommand "noteditor-app-precedence" { } ''
+      export XDG_CONFIG_HOME=
+      t() {   # t <label> <package> <$TERMINAL> <user.el terminal or -> <want>
+        export HOME=$(mktemp -d)
+        if [ "$4" != - ]; then
+          mkdir -p $HOME/.config/noteditor
+          echo "(setq noteditor-apps '((terminal . \"$4\")))" > $HOME/.config/noteditor/user.el
+        fi
+        got=$(TERMINAL="$3" $2/bin/noteditor --batch --eval '${probe}' 2>&1 | sed -n 's/^TERMINAL //p')
+        echo "$1: $got"
+        [ "$got" = "$5" ] || exit 1
+      }
+      t "default"                          ${noteditor} ""     -     alacritty
+      t "\$TERMINAL, Nix unset"            ${noteditor} foot   -     foot
+      t "Nix set, \$TERMINAL too"          ${kitty}     foot   -     kitty
+      t "Nix set, no \$TERMINAL"           ${kitty}     ""     -     kitty
+      t "user.el over Nix and \$TERMINAL"  ${kitty}     foot   xterm xterm
       touch $out
     '';
 }

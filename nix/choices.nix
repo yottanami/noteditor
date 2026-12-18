@@ -31,10 +31,18 @@ let
     else
       lib.mapAttrs (
         k: x:
-        if k == "enable" || lib.any (p: p.name == k) (inCategory c) then
+        if k == "enable" then
           x
+        else if lib.any (p: p.name == k) (inCategory c) then
+          lib.mapAttrs (
+            kk: xx:
+            if kk == "enable" then
+              xx
+            else
+              throw "noteditor: plugin choices name `${c}.${k}.${kk}'; a plugin takes only `enable'"
+          ) x
         else
-          throw "noteditor: plugin choices name `${c}.${k}', which isn't a plugin in ${c} (${
+          throw "noteditor: plugin choices name `${c}.${k}', which is neither `enable' nor a plugin in ${c} (${
             lib.concatStringsSep ", " (map (p: p.name) (inCategory c))
           })"
       ) v

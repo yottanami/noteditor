@@ -84,6 +84,17 @@ $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
                        (format "No plugin manifest at %s: start Noteditor with its launcher (`noteditor' or `noteditor-wm'), which sets NOTEDITOR_PLUGINS" file))
       nil)))
 
+(defun noteditor-read-apps ()
+  "The default apps the build wrote ($NOTEDITOR_APPS), as an alist."
+  (let ((file (or (getenv "NOTEDITOR_APPS")
+                  (and noteditor-home (expand-file-name "apps.json" noteditor-home)))))
+    (when (and file (file-readable-p file))
+      (with-temp-buffer
+        (insert-file-contents file)
+        (json-parse-buffer :object-type 'alist :false-object nil :null-object nil)))))
+
+(setq noteditor--app-defaults (noteditor-read-apps))
+
 (defun noteditor-session ()
   "This session's name in the manifest's `sessions': \"wm\" or \"editor\"."
   (if (string= (getenv "NOTEDITOR_WM") "true") "wm" "editor"))
