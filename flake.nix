@@ -2,9 +2,18 @@
   description = "noteditor — an Emacs-based IDE and EXWM window manager";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # Only for the Home Manager module's check (ideas#1153).
+  inputs.home-manager = {
+    url = "github:nix-community/home-manager/release-26.11"; # matches the nixpkgs lock
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      home-manager,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -69,9 +78,29 @@
           nixosModule = self.nixosModules.default;
           overlay = self.overlays.default;
         }
+        // {
+          # Home Manager (ideas#1153 c1).
+          home-manager = import ./nix/hm-check.nix {
+            inherit pkgs;
+            inherit (pkgs) lib runCommand;
+            inherit (home-manager.lib) homeManagerConfiguration;
+            hmModule = self.homeManagerModules.default;
+          };
+        }
       );
 
       nixosModules.default = ./nix/nixos-module.nix;
+
+      # Home Manager, for Nix on any distribution (ideas#1153).  The package
+      # defaults to this flake's, so no overlay is needed.
+      homeManagerModules.default =
+        { pkgs, lib, ... }:
+        {
+          imports = [ ./nix/hm-module.nix ];
+          programs.noteditor.package =
+            lib.mkDefault
+              self.packages.${pkgs.stdenv.hostPlatform.system}.noteditor;
+        };
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);
     };
