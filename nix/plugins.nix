@@ -195,7 +195,9 @@ in
     emacsPackages = [ "typescript-mode" ];
     tools = [
       "typescript-language-server"
-      "typescript"
+      # TypeScript 5, not nixpkgs' `typescript' (7.0, the native compiler):
+      # 7 has no tsserver, which typescript-language-server runs (ideas#1175).
+      "typescript_5"
       "nodejs"
     ];
   })
@@ -205,6 +207,8 @@ in
     description = "JavaScript: typescript-language-server";
     tools = [
       "typescript-language-server"
+      # Its tsserver, as for the typescript plugin (ideas#1175).
+      "typescript_5"
       "nodejs"
     ];
   })

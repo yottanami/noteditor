@@ -19,6 +19,58 @@
 (require 'lib/pkg/core)
 (require 'core/utils)
 
+;; jdtls writes into its configuration directory and its workspace, so
+;; neither can be in the read-only store (ideas#1175).  Both live under
+;; $XDG_CACHE_HOME/noteditor/jdtls (~/.cache when unset): a writable copy of
+;; the store's config_linux, made once per jdtls build, and one workspace per
+;; project.
+(defun java--cache-dir ()
+  "noteditor's jdtls directory under the XDG cache directory."
+  (expand-file-name "noteditor/jdtls/"
+                    (or (let ((x (getenv "XDG_CACHE_HOME")))
+                          (and x (not (string-empty-p x)) x))
+                        "~/.cache")))
+
+(defun java--writable-config ()
+  "A writable copy of jdtls' config_linux for this jdtls build.
+Keyed on the install directory, so a new jdtls gets a fresh copy."
+  (let* ((src (expand-file-name "config_linux" lsp-java-server-install-dir))
+         (dest (expand-file-name
+                (concat "config-" (substring (secure-hash 'sha1 (file-truename src)) 0 12))
+                (java--cache-dir))))
+    (unless (file-directory-p dest)
+      (make-directory (file-name-directory (directory-file-name dest)) t)
+      (copy-directory src dest nil t t)
+      ;; Copied from the store, so read-only: let jdtls write.
+      (dolist (f (cons dest (directory-files-recursively dest "" t)))
+        (set-file-modes f (logior (file-modes f) #o200))))
+    dest))
+
+(defun java--project-workspace (root)
+  "jdtls' workspace (-data) directory for the project at ROOT."
+  (let ((root (directory-file-name (expand-file-name root))))
+    (expand-file-name
+     (format "workspace/%s-%s/" (file-name-nondirectory root)
+             (substring (secure-hash 'sha1 root) 0 12))
+     (java--cache-dir))))
+
+(defun java--ls-command (command)
+  "Run lsp-java's COMMAND with this project's workspace and the writable config."
+  (let* ((root (or (lsp-workspace-root) default-directory))
+         (lsp-java-server-config-dir (java--writable-config))
+         (lsp-java-workspace-dir (java--project-workspace root))
+         (lsp-java-workspace-cache-dir (expand-file-name ".cache/" lsp-java-workspace-dir)))
+    (funcall command)))
+
+(defun java--setup-lsp-java ()
+  "Point lsp-java at the writable directories, one jdtls per project."
+  (when (getenv "NOTEDITOR_JDTLS_HOME")
+    (advice-add 'lsp-java--ls-command :around #'java--ls-command)
+    ;; One server per project, so each gets its own workspace: lsp-mode
+    ;; reuses a multi-root server for every project instead.
+    (when-let* ((client (gethash 'jdtls lsp-clients)))
+      (setf (lsp--client-multi-root client) nil))))
+
 (defun java/initialize ()
   "Initialize Noteditor's java plugin."
   (noteditor-register-language 'java
@@ -30,6 +82,8 @@
     :init
     (when-let* ((jdtls-home (getenv "NOTEDITOR_JDTLS_HOME")))
       (setq lsp-java-server-install-dir jdtls-home)))
+  (with-eval-after-load 'lsp-java
+    (java--setup-lsp-java))
   (with-eval-after-load 'dap-mode
     (require 'dap-java)))
 
