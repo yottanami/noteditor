@@ -201,6 +201,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       $out/share/xsessions/noteditor.desktop \
       --replace-fail '@bindir@' "$out/bin"
 
+    # The session installer for other distributions (ideas#1153).  Its
+    # template is the session file as copied above, @bindir@ unresolved.
+    install -Dm755 share/noteditor/noteditor-install-session $out/bin/noteditor-install-session
+    substituteInPlace $out/bin/noteditor-install-session \
+      --replace-fail '@template@' "$home/share/xsessions/noteditor.desktop"
+    patchShebangs $out/bin/noteditor-install-session
+
     # Icon for the desktop entries.
     install -Dm644 share/images/logo.svg \
       $out/share/icons/hicolor/scalable/apps/noteditor.svg

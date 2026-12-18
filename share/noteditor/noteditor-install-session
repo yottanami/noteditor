@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# noteditor-install-session: put noteditor's window-manager session where a
+# non-NixOS display manager looks (ideas#1153).
+#
+#   sudo "$(command -v noteditor-install-session)"               # install
+#   sudo "$(command -v noteditor-install-session)" --uninstall   # remove
+#
+# (sudo resets PATH on most distributions, so it won't find the command in
+# the Nix profile by name.)  The session file points at the user's profile,
+# not at the store, so it keeps working after `nix profile upgrade' or a
+# Home Manager switch.  On NixOS use the module instead.
+set -euo pipefail
+
+xsessions=${NOTEDITOR_XSESSIONS_DIR:-/usr/share/xsessions}
+target=$xsessions/noteditor.desktop
+template=@template@
+me=noteditor-install-session
+
+usage() {
+    cat <<EOF
+Usage: sudo $me [--user NAME] [--uninstall]
+
+Writes $target, so display managers (GDM, SDDM, LightDM)
+offer the noteditor session.  Its Exec is NAME's Nix profile noteditor-wm,
+NAME being the user who ran sudo unless --user says otherwise.
+--uninstall removes the file again.
+EOF
+}
+
+user=${SUDO_USER:-}
+uninstall=
+while [ $# -gt 0 ]; do
+    case $1 in
+        --uninstall) uninstall=1 ;;
+        --user) user=${2:?--user needs a name}; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) echo "$me: unknown argument $1" >&2; usage >&2; exit 2 ;;
+    esac
+    shift
+done
+
+if [ -e /etc/NIXOS ]; then
+    echo "$me: this is NixOS. Use the module instead: programs.noteditor.enable = true;" >&2
+    exit 1
+fi
+
+if [ "$(id -u)" != 0 ]; then
+    echo "$me: needs root to write $xsessions. Run: sudo \"\$(command -v $me)\"" >&2
+    exit 1
+fi
+
+if [ -n "$uninstall" ]; then
+    if [ -e "$target" ]; then
+        rm -f "$target"
+        echo "$me: removed $target"
+    else
+        echo "$me: $target isn't there, nothing to remove"
+    fi
+    exit 0
+fi
+
+if [ -z "$user" ] || [ "$user" = root ]; then
+    echo "$me: run it with sudo from your own account, or pass --user NAME" >&2
+    exit 1
+fi
+home=$(getent passwd "$user" | cut -d: -f6)
+if [ -z "$home" ]; then
+    echo "$me: no user $user" >&2
+    exit 1
+fi
+
+# The profile that has noteditor-wm: nix profile and nix-env use
+# ~/.nix-profile (newer Nix also ~/.local/state/nix/profile); Home Manager
+# with useUserPackages uses /etc/profiles/per-user.
+profile=
+for p in "$home/.nix-profile" "$home/.local/state/nix/profile" "/etc/profiles/per-user/$user"; do
+    if [ -x "$p/bin/noteditor-wm" ]; then
+        profile=$p
+        break
+    fi
+done
+if [ -z "$profile" ]; then
+    echo "$me: no noteditor-wm in $user's Nix profile. Install noteditor first (nix profile install)." >&2
+    exit 1
+fi
+
+mkdir -p "$xsessions"
+tmp=$(mktemp "$xsessions/.noteditor.XXXXXX")
+sed -e "s|^Exec=.*|Exec=$profile/bin/noteditor-wm|" \
+    -e "s|^Icon=.*|Icon=$profile/share/icons/hicolor/scalable/apps/noteditor.svg|" \
+    -e "/^Exec=/a TryExec=$profile/bin/noteditor-wm" \
+    "$template" > "$tmp"
+chmod 644 "$tmp"
+mv -f "$tmp" "$target"
+echo "$me: wrote $target (Exec=$profile/bin/noteditor-wm)"
