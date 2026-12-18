@@ -30,5 +30,32 @@
   (funcall (intern (format "%s/initialize" name)))
   )
 
+;; --- Languages -------------------------------------------------------------
+;; Each language plugin registers its major-mode hooks and tree-sitter
+;; grammars; the ide plugin then wires LSP and tree-sitter for the languages
+;; in `noteditor-devel-languages' once every plugin has loaded.
+
+(defvar noteditor-devel-languages
+  '(c-cpp python ruby java typescript javascript)
+  "Languages noteditor auto-enables IDE features (LSP + tree-sitter) for.
+Valid symbols: c-cpp python ruby java typescript javascript.
+Override in ~/.config/noteditor/user.el, e.g. (setq noteditor-devel-languages
+'(python ruby)).  The user file loads first and this is a `defvar', so a value
+the user set is never clobbered.")
+
+(defvar noteditor--language-hooks nil
+  "Major-mode hooks that should auto-start LSP, keyed by language symbol.")
+
+(defvar noteditor--language-ts-langs nil
+  "Tree-sitter grammar symbols per language, driving `treesit-auto'.")
+
+(defun noteditor-register-language (lang hooks ts-langs)
+  "Register language LANG: its major-mode HOOKS and tree-sitter TS-LANGS."
+  (setf (alist-get lang noteditor--language-hooks) hooks)
+  (setf (alist-get lang noteditor--language-ts-langs) ts-langs))
+
+(defvar noteditor-after-plugins-hook nil
+  "Run once every plugin of the session has loaded.")
+
 (provide 'core/utils)
 ;;; core/utils.el ends here

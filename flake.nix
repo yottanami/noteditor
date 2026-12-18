@@ -49,6 +49,14 @@
         default = import ./shell.nix { inherit pkgs; };
       });
 
+      checks = forAllSystems (pkgs: {
+        # The plugin manifest matches the tree (ideas#1150).
+        manifest = pkgs.callPackage ./nix/manifest-check.nix {
+          inherit (self.packages.${pkgs.system}) noteditor noteditorEmacs;
+          src = ./.;
+        };
+      });
+
       nixosModules.default = ./nix/nixos-module.nix;
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);

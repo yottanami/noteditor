@@ -59,16 +59,40 @@ A starting point ships as share/noteditor/user.el.example."
                  (abbreviate-file-name old) (abbreviate-file-name new))))))
 
 (require 'core/utils)
-
 (require 'lib/pkg/core)
-(pkg/initialize)
 
-(if (string= (getenv "NOTEDITOR_WM") "true")
-    (load-plugin "wm")
-  (load-plugin "editor")
-  (load-plugin "devel"))
-(load-plugin "theme")
-(load-plugin "org")
+;; --- Plugins ------------------------------------------------------------------
+;; Which plugins exist, and which this session loads, comes from the manifest
+;; the Nix build writes (nix/plugins.nix -> plugins.json): Emacs keeps no list
+;; of its own (ideas#1150).
+
+(defun noteditor-plugins-file ()
+  "The plugin manifest the build wrote: $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
+  (or (getenv "NOTEDITOR_PLUGINS")
+      (and noteditor-home (expand-file-name "plugins.json" noteditor-home))))
+
+(defun noteditor-plugins ()
+  "The plugin manifest, a list of alists in load order (nil when it can't be read)."
+  (let ((file (noteditor-plugins-file)))
+    (if (and file (file-readable-p file))
+        (with-temp-buffer
+          (insert-file-contents file)
+          (json-parse-buffer :object-type 'alist :array-type 'list
+                             :false-object nil :null-object nil))
+      (display-warning 'noteditor
+                       (format "No plugin manifest at %s: start Noteditor with its launcher (`noteditor' or `noteditor-wm'), which sets NOTEDITOR_PLUGINS" file))
+      nil)))
+
+(defun noteditor-session ()
+  "This session's name in the manifest's `sessions': \"wm\" or \"editor\"."
+  (if (string= (getenv "NOTEDITOR_WM") "true") "wm" "editor"))
+
+(let ((session (noteditor-session)))
+  (dolist (plugin (noteditor-plugins))
+    (when (and (alist-get 'default plugin)
+               (member session (alist-get 'sessions plugin)))
+      (load-plugin (alist-get 'name plugin)))))
+(run-hooks 'noteditor-after-plugins-hook)
 
 (provide 'noteditor)
 ;;; noteditor-config.el ends here

@@ -8,23 +8,9 @@
   makeWrapper,
   noteditorEmacs,
 
-  # Runtime tools bundled by default (all free, all in nixpkgs).
-  fd,
-  silver-searcher-ng, # provides `ag`
-  typescript-language-server,
-  typescript,
-  nixd,
-  nodejs,
-  clang-tools,
-  python3,
-  xrandr,
-  flameshot,
-  openssh,
-
-  # Language servers / debug adapters for the IDE plugin.
-  jdt-language-server, # Java LSP; provides the `jdtls` launcher
-  jdk21, # JDK 21, required by jdtls and dap-java
-  lldb, # provides the C/C++ DAP adapter (`lldb-dap`)
+  # The plugin manifest: the runtime tools and the launchers' environment
+  # come from it (ideas#1150), as does plugins.json, which Emacs reads.
+  plugins ? import ./plugins.nix,
 
   # Extra runtime tools the user can append, e.g. a browser or media player
   # that is unfree or not in nixpkgs (brave, plexamp).
@@ -35,40 +21,34 @@
 }:
 
 let
-  # python with the LSP server and debug adapter noteditor expects.
-  pythonEnv = python3.withPackages (ps: [
-    ps.python-lsp-server
-    ps.debugpy
-  ]);
+  # A manifest tool to its package: a nixpkgs attribute name (a dotted name is
+  # an attribute path), or { withPackages = "python3"; packages = [ ... ]; }
+  # for an interpreter with its modules.
+  tool =
+    spec:
+    if builtins.isAttrs spec then
+      pkgs.${spec.withPackages}.withPackages (ps: map (m: ps.${m}) spec.packages)
+    else
+      lib.attrByPath (lib.splitString "." spec) (throw
+        "noteditor: plugin manifest names tool `${spec}', which nixpkgs doesn't have"
+      ) pkgs;
 
-  runtimeTools = [
-    fd
-    silver-searcher-ng # provides `ag`
-    nixd
-    nodejs
-    clang-tools # provides `clangd`
-    pythonEnv # provides `pylsp` and debugpy
-    typescript-language-server # TS/JS LSP
-    typescript # provides `tsc`, the compiler the TS server shells out to
-    jdt-language-server # provides `jdtls` (Java LSP)
-    jdk21 # JDK for jdtls + dap-java
-    lldb # provides `lldb-dap` (C/C++ debug adapter)
-    xrandr
-    flameshot
-    openssh
-    pkgs.alacritty # default terminal launcher (s-x) when $TERMINAL isn't set
-    pkgs.xdg-utils # provides `xdg-open`, the default browser (s-b) and music-player (s-m) launcher
-    pkgs.dunst # notification daemon the WM routes alerts through
-    pkgs.xfce4-power-manager # power manager: lid, brightness keys, battery warnings
-    pkgs.snixembed # bridges StatusNotifier/AppIndicator icons to XEmbed so exwm-systemtray can show them
-    pkgs.networkmanagerapplet # provides `nm-applet` (network tray applet)
-    pkgs.blueman # provides `blueman-applet` (bluetooth tray applet)
-    pkgs.pasystray # volume/audio tray applet
-    pkgs.pavucontrol # GUI mixer that pasystray opens on demand
-  ]
-  ++ extraRuntimeInputs;
+  runtimeTools =
+    map tool (lib.unique (lib.concatMap (p: p.tools) plugins)) ++ extraRuntimeInputs;
 
   binPath = lib.makeBinPath runtimeTools;
+
+  # Launcher environment the plugins ask for, as makeWrapper flags.
+  envFlags = lib.concatStrings (
+    lib.concatMap (
+      p:
+      lib.mapAttrsToList (
+        name: v: " --set ${name} ${lib.escapeShellArg ("${tool v.tool}" + lib.optionalString (v ? path) "/${v.path}")}"
+      ) p.env
+    ) plugins
+  );
+
+  pluginsJSON = builtins.toJSON plugins;
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "noteditor";
@@ -77,6 +57,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   src = lib.cleanSource ../.;
 
   nativeBuildInputs = [ makeWrapper ];
+
+  inherit pluginsJSON;
+  passAsFile = [ "pluginsJSON" ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -91,6 +74,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mkdir -p "$home"
     cp -r lisp share "$home/"
 
+    # The plugin manifest, for Emacs (lisp/noteditor-config.el) to read.
+    cp "$pluginsJSONPath" "$home/plugins.json"
+
     # -q skips the user's personal init; site files are kept because the
     # Nix Emacs relies on them to activate its packages and set native-comp
     # and exec paths.
@@ -100,8 +86,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_HOME "$home" \
       --set NOTEDITOR_NIX true \
       --set NOTEDITOR_WM false \
-      --set NOTEDITOR_JDTLS_HOME "${jdt-language-server}/share/java/jdtls" \
-      --set JAVA_HOME "${jdk21}" \
+      --set NOTEDITOR_PLUGINS "$home/plugins.json" \
+      ${envFlags} \
       --prefix PATH : ${binPath} \
       --add-flags "$commonFlags"
 
@@ -110,8 +96,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_NIX true \
       --set NOTEDITOR_WM true \
       --set-default XDG_CURRENT_DESKTOP noteditor \
-      --set NOTEDITOR_JDTLS_HOME "${jdt-language-server}/share/java/jdtls" \
-      --set JAVA_HOME "${jdk21}" \
+      --set NOTEDITOR_PLUGINS "$home/plugins.json" \
+      ${envFlags} \
       --prefix PATH : ${binPath} \
       --add-flags "$commonFlags"
 
@@ -135,7 +121,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # Lets `services.displayManager.sessionPackages = [ noteditor ]` expose
   # noteditor as a selectable login session, the way every other WM is.
-  passthru.providedSessions = [ "noteditor" ];
+  passthru = {
+    providedSessions = [ "noteditor" ];
+    inherit plugins runtimeTools;
+  };
 
   meta = {
     description = "Emacs-based IDE and EXWM window manager distribution";
