@@ -36,4 +36,7 @@ jobs:
         run: nix build -L .#checks.x86_64-linux.full
       # A NixOS VM auto-logs in to the session and EXWM comes up (ideas#1145).
       - name: session boots in a VM
-        run: nix build -L .#checks.x86_64-linux.session
+        run: |
+          nix build -L .#checks.x86_64-linux.session
+          # flake check built it without -L: show how long the boot took.
+          nix log .#checks.x86_64-linux.session | grep -E 'finished: subtest|session up'

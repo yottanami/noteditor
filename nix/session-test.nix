@@ -4,7 +4,10 @@
 # module.  Passes once, within 180 s of boot, the auto-logged-in user runs
 # an emacs with NOTEDITOR_WM=true and EXWM owns the root window
 # (_NET_WM_NAME "EXWM" on its _NET_SUPPORTING_WM_CHECK window).  Keeps one
-# screenshot, session.png, in the output.
+# screenshot, session.png, in the output: 1280x800, the editor with one of
+# noteditor's own source files open.  It's the README's screenshot
+# (share/images/screenshot.png, ideas#1143); regenerate it with
+#   nix build .#checks.x86_64-linux.session && cp result/session.png share/images/screenshot.png
 #
 # The package's passthru.tests.session; in nixpkgs it can stay here, next to
 # package.nix, or move to nixos/tests/noteditor.nix.
@@ -39,8 +42,22 @@ testers.runNixOSTest {
           user = "alice";
         };
       };
-      environment.systemPackages = [
-        pkgs.xprop
+      environment.systemPackages = [ pkgs.xprop ];
+      virtualisation.resolution = {
+        x = 1280;
+        y = 800;
+      };
+      # For the screenshot: alice's user.el opens a source file at startup,
+      # noteditor's own entry point, from the package.
+      systemd.tmpfiles.rules = [
+        "d /home/alice/.config 0755 alice users -"
+        "d /home/alice/.config/noteditor 0755 alice users -"
+        "L+ /home/alice/.config/noteditor/user.el - - - - ${pkgs.writeText "user.el" ''
+          ;;; user.el -*- lexical-binding: t; -*-
+          (add-hook 'emacs-startup-hook
+                    (lambda ()
+                      (find-file (expand-file-name "lisp/noteditor-config.el" (getenv "NOTEDITOR_HOME")))))
+        ''}"
       ];
       virtualisation.memorySize = 2048;
     };
@@ -79,13 +96,13 @@ testers.runNixOSTest {
         retry(exwm, timeout_seconds=left())
     print(f"noteditor session up {time.monotonic() - start:.0f} s after boot")
 
-    # The screenshot once Emacs has drawn the splash (OCR finds its
-    # NOTEDITOR card), so it shows the session rather than a frame still
-    # being set up.  Not a pass condition: after 300 s it's taken anyway.
+    # The screenshot once Emacs has drawn the source file (OCR finds its first
+    # line), so it shows the session rather than a frame still being set up.
+    # Not a pass condition: after 300 s it's taken anyway.
     try:
-        machine.wait_for_text("NOTEDITOR", timeout=300)
+        machine.wait_for_text("entry point", timeout=300)
     except Exception:
-        print("no NOTEDITOR on screen yet; taking the screenshot anyway")
+        print("the source file isn't on screen yet; taking the screenshot anyway")
     machine.screenshot("session")
   '';
 }
