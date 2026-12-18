@@ -395,7 +395,7 @@ in
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xorg.xvfb
+          pkgs.xvfb
         ];
       }
       ''
@@ -423,7 +423,7 @@ in
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xorg.xvfb
+          pkgs.xvfb
         ];
       }
       ''
