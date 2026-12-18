@@ -385,4 +385,52 @@ in
       t "nix plugin off, nix listed" "(setq noteditor-disabled-plugins '(nix) noteditor-devel-languages '(python nix))" "nix=nil plain=nil python=t"
       touch $out
     '';
+
+  # The window-manager theme's text and syntax colours reach WCAG 4.5:1 on
+  # its orange, and it's still orange with a black footer (ideas#1161).
+  # nix/wm-contrast.el runs on a real graphical frame (Xvfb), so Emacs
+  # resolves every face itself, prints each ratio and exits 1 on a failure.
+  wm-contrast =
+    runCommand "noteditor-wm-contrast"
+      {
+        nativeBuildInputs = [
+          pkgs.procps
+          pkgs.xvfb-run
+        ];
+      }
+      ''
+        export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
+        grep -E ':1|^background|^footer|^every' log
+        touch $out
+      '';
+
+  # The check catches what it's for (ideas#1161, qa's cases): the theme with
+  # one face's line dropped, master's theme and a grey prompt must each fail,
+  # naming the face; region is measured on its own background.
+  wm-contrast-selftest =
+    runCommand "noteditor-wm-contrast-selftest"
+      {
+        nativeBuildInputs = [
+          pkgs.procps
+          pkgs.xvfb-run
+        ];
+      }
+      ''
+        export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+        expect_fail() {   # expect_fail <case file> <face that must be named>
+          if WM_CONTRAST_PRELUDE=$1 xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1; then
+            echo "$1: the check passed, it should have failed"; cat log; exit 1
+          fi
+          grep -q "^below .*$2" log || { echo "$1: $2 isn't named"; cat log; exit 1; }
+          echo "$(basename $1): fails, naming $2: $(grep "^$2 " log | tr -s ' ')"
+        }
+        expect_fail ${./wm-contrast-cases/type-face-dropped.el} font-lock-type-face
+        expect_fail ${./wm-contrast-cases/master-theme.el} font-lock-comment-face
+        expect_fail ${./wm-contrast-cases/grey-prompt.el} minibuffer-prompt
+        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1
+        grep -q '^region .* on #8ED3FF' log || { echo "region isn't measured on #8ED3FF"; grep '^region' log; exit 1; }
+        echo "region: $(grep '^region' log | tr -s ' ')"
+        touch $out
+      '';
 }
