@@ -360,4 +360,14 @@ in
     done
     touch $out
   '';
+
+  # The window-manager theme's text and syntax colours reach WCAG 4.5:1 on
+  # its orange, and it's still orange with a black footer (ideas#1161).
+  # nix/wm-contrast.el prints every face's ratio and exits 1 on a failure.
+  wm-contrast = runCommand "noteditor-wm-contrast" { nativeBuildInputs = [ pkgs.procps ]; } ''
+    export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+    ${noteditor}/bin/noteditor-wm --batch -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
+    grep -vE '^Loading|Battery' log
+    touch $out
+  '';
 }

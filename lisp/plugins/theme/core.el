@@ -65,7 +65,33 @@ footer menu) to black."
     ;; Make the buffer name readable on the dark footer (leuven styles it
     ;; for a light background by default).
     (set-face-attribute 'mode-line-buffer-id nil
-                        :foreground "#ffd479" :background 'unspecified)))
+                        :foreground "#ffd479" :background 'unspecified)
+    ;; Text and syntax colours dark enough for the orange (ideas#1161).
+    ;; leuven's are made for white: on #f97316 its comments came out 1.2:1.
+    ;; Every one here is at least 4.5:1 on the orange, still telling the
+    ;; kinds apart by hue; the `wm-contrast' flake check measures them.
+    (dolist (spec '((default                          "#1c1917")
+                    (font-lock-comment-face           "#44200a")
+                    (font-lock-comment-delimiter-face "#44200a")
+                    (font-lock-doc-face               "#0c330c")
+                    (font-lock-string-face            "#0c330c")
+                    (font-lock-keyword-face           "#1e1b6e")
+                    (font-lock-builtin-face           "#04313b")
+                    (font-lock-function-name-face     "#04313b")
+                    (font-lock-variable-name-face     "#510c46")
+                    (font-lock-type-face              "#3b1470")
+                    (font-lock-constant-face          "#5c0b0b")
+                    (font-lock-warning-face           "#5c0b0b")
+                    (font-lock-preprocessor-face      "#3d2414")
+                    (font-lock-negation-char-face     "#1c1917")
+                    (line-number                      "#3d2414")
+                    (line-number-current-line         "#1c1917")
+                    (link                             "#1e1b6e")))
+      (set-face-attribute (car spec) nil :foreground (cadr spec)))
+    (set-face-attribute 'line-number nil :background 'unspecified)
+    (set-face-attribute 'line-number-current-line nil :background 'unspecified)
+    (set-face-attribute 'minibuffer-prompt nil
+                        :foreground "#1c1917" :background 'unspecified :weight 'bold)))
 
 (defconst theme/plugin-directory
   (file-name-directory (or load-file-name buffer-file-name default-directory))
