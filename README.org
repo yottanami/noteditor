@@ -295,8 +295,10 @@ version control (=diff-hl=, on everywhere).
 LSP, completion, linting and debugging for the language plugins below. Open
 a file in one of those languages and its language server starts on its own;
 diagnostics show as you type through =flycheck=, and completion pops up
-through =company=. Which languages get LSP and tree-sitter is
-=noteditor-devel-languages= (see [[*Choosing plugins]]).
+through =company=. Snippets (=yasnippet=, with the =yasnippet-snippets=
+collection) expand with =TAB= after their key, such as =def= in Python.
+Which languages get LSP and tree-sitter is =noteditor-devel-languages= (see
+[[*Choosing plugins]]).
 
 | =M-.=   | Jump to definition (=lsp-find-definition=)          |
 | =M-?=   | Find references (=lsp-find-references=)             |
@@ -305,7 +307,7 @@ through =company=. Which languages get LSP and tree-sitter is
 In the completion popup:
 
 | =M-n= / =M-p= | Next / previous candidate (=company-select-next=, =company-select-previous=) |
-| =TAB=         | Complete, or cycle (=company-complete-common-or-cycle=)                     |
+| =TAB=         | Expand the snippet keyed at point, else complete or cycle (=ide/company-tab=) |
 | =M-d=         | Show the candidate's documentation (=company-show-doc-buffer=)              |
 
 Debugging: =M-x dap-debug= with a language's adapter (Python, Java, C/C++).
