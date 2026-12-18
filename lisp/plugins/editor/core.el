@@ -23,6 +23,25 @@
 ;;; Code:
 (require 'lib/pkg/core)
 
+;; The launcher's tool directories, in its order ($NOTEDITOR_TOOL_PATH, set
+;; by the Nix package), first in PATH and `exec-path', followed by what was
+;; there already, with no directory listed twice (ideas#1170).
+(defun noteditor-editor--restore-tool-path ()
+  "Put the launcher's tool directories back at the front of PATH and `exec-path'."
+  (let ((tools (split-string (or (getenv "NOTEDITOR_TOOL_PATH") "") path-separator t)))
+    (when tools
+      (let ((front (lambda (dirs)
+                     (let ((seen nil) (out nil))
+                       (dolist (d (append tools dirs))
+                         (let ((key (directory-file-name (expand-file-name d))))
+                           (unless (member key seen)
+                             (push key seen)
+                             (push d out))))
+                       (nreverse out)))))
+        (setenv "PATH" (mapconcat #'identity (funcall front (split-string (or (getenv "PATH") "") path-separator t))
+                                    path-separator))
+        (setq exec-path (funcall front exec-path))))))
+
 (defun editor/initialize ()
   "Initilize Noteditor editor plugin."
 
@@ -55,6 +74,10 @@
   (pkg/use exec-path-from-shell
     :init
     (exec-path-from-shell-initialize))
+  ;; That swaps in the login shell's PATH, which lacks the tools the
+  ;; launcher put first (language servers and the like): put them back in
+  ;; front (ideas#1170).
+  (noteditor-editor--restore-tool-path)
 
   (pkg/use smart-mode-line
     :straight (smart-mode-line :source melpa)

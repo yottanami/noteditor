@@ -408,4 +408,39 @@ in
         echo "region: $(grep '^region' log | tr -s ' ')"
         touch $out
       '';
+
+  # The launcher's tool directories survive exec-path-from-shell (ideas#1170):
+  # with a login shell whose PATH has none of the tools but adds its own
+  # qa-bin, nixd still resolves to the launcher's store path, the tool
+  # directories come first in the launcher's order, qa-bin is there too, and
+  # nothing is listed twice.  With exec-path-from-shell's variables off in
+  # user.el, PATH is the launcher's as is.
+  tool-path =
+    let
+      probe = ''(let* ((tools (split-string (or (getenv "NOTEDITOR_TOOL_PATH") "") ":" t)) (path (split-string (getenv "PATH") ":" t)) (norm (lambda (d) (directory-file-name d))) (ep (mapcar norm exec-path))) (princ (format "PROBE nixd=%s\nPROBE path=%s\nPROBE front=%s qabin=%s/%s dups=%s\n" (executable-find "nixd") (getenv "PATH") (and (equal (seq-take path (length tools)) tools) (equal (seq-take ep (length tools)) (mapcar norm tools))) (and (member (expand-file-name "~/qa-bin") path) t) (and (member (expand-file-name "~/qa-bin") ep) t) (/= (length ep) (length (delete-dups (copy-sequence ep)))))))'';
+    in
+    runCommand "noteditor-tool-path" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export XDG_CONFIG_HOME=
+      run() {   # run <user.el or ->
+        export HOME=$(mktemp -d) SHELL=${pkgs.bash}/bin/bash
+        mkdir -p $HOME/qa-bin
+        # The login shell's PATH: no tools, plus a directory of its own.
+        echo "export PATH=$HOME/qa-bin:${pkgs.coreutils}/bin" > $HOME/.bash_profile
+        if [ "$1" != - ]; then mkdir -p $HOME/.config/noteditor; echo "$1" > $HOME/.config/noteditor/user.el; fi
+        PATH=${pkgs.coreutils}/bin ${noteditor}/bin/noteditor --batch --eval '${probe}' > log 2>&1 || { cat log; exit 1; }
+        if grep -n 'Error\|error:' log; then exit 1; fi
+      }
+      want() { grep -qxF "PROBE $1" log || { echo "want: $1"; grep '^PROBE' log; exit 1; }; }
+
+      run -
+      grep '^PROBE' log
+      want "nixd=${pkgs.nixd}/bin/nixd"
+      want "front=t qabin=t/t dups=nil"
+
+      run "(setq exec-path-from-shell-variables nil)"
+      grep '^PROBE' log
+      want "nixd=${pkgs.nixd}/bin/nixd"
+      grep -q "^PROBE path=.*:${pkgs.coreutils}/bin$" log || { echo "PATH isn't the launcher's"; exit 1; }
+      touch $out
+    '';
 }
