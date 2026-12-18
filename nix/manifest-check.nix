@@ -59,15 +59,11 @@ let
         --eval '(message "ok: ${p.name}")'
     '';
 in
-# The full package evaluating means every Emacs package and tool resolved.
-runCommand "noteditor-manifest-check"
-  {
-    passthru.package = noteditor;
-    inherit (noteditor) pluginsJSON;
-  }
-  ''
+# Depending on the package and its Emacs means every manifest Emacs package
+# and tool resolved: an unknown name stops evaluation with that name.
+runCommand "noteditor-manifest-check" { } ''
     set -euo pipefail
-    : "${noteditorEmacs}"
+    : "${noteditor} ${noteditorEmacs}"
     ${lib.concatMapStrings checkOne plugins}
     touch $out
   ''
