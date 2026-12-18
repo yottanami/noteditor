@@ -75,7 +75,9 @@ $ sudo "$(command -v noteditor-install-session)"
 #+END_SRC
 =sudo= resets =PATH= on most distributions, hence =command -v=. The session
 file points at your profile's =noteditor-wm=, not at a store path, so it keeps
-working after upgrades. =--uninstall= removes it again. On NixOS use the
+working after upgrades. =--uninstall= removes it again. =--user NAME=
+installs it for another account; a name that doesn't exist is an error (exit
+status 1), and nothing is written. On NixOS use the
 module instead; the command refuses to run there.
 
 =tests/other-distro.sh= checks all this on Ubuntu 24.04 with single-user Nix:
