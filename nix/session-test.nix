@@ -34,6 +34,14 @@ testers.runNixOSTest {
       };
       services.xserver.enable = true;
       services.xserver.displayManager.lightdm.enable = true;
+      # No screen blanking: under plain QEMU emulation the boot alone can pass
+      # X's 600 s idle default, and the screenshot came out black.
+      services.xserver.serverFlagsSection = ''
+        Option "BlankTime" "0"
+        Option "StandbyTime" "0"
+        Option "SuspendTime" "0"
+        Option "OffTime" "0"
+      '';
       services.displayManager = {
         sessionPackages = [ package ];
         defaultSession = "noteditor";
@@ -48,7 +56,9 @@ testers.runNixOSTest {
         y = 800;
       };
       # For the screenshot: alice's user.el opens a source file at startup,
-      # noteditor's own entry point, from the package.
+      # noteditor's own entry point, from the package, scrolled past the
+      # licence header to the code, so the README image shows code rather
+      # than a screen of comments (ideas#1143).
       systemd.tmpfiles.rules = [
         "d /home/alice/.config 0755 alice users -"
         "d /home/alice/.config/noteditor 0755 alice users -"
@@ -56,7 +66,10 @@ testers.runNixOSTest {
           ;;; user.el -*- lexical-binding: t; -*-
           (add-hook 'emacs-startup-hook
                     (lambda ()
-                      (find-file (expand-file-name "lisp/noteditor-config.el" (getenv "NOTEDITOR_HOME")))))
+                      (find-file (expand-file-name "lisp/noteditor-config.el" (getenv "NOTEDITOR_HOME")))
+                      (when (re-search-forward "^(defun noteditor-config-home" nil t)
+                        (beginning-of-line)
+                        (set-window-start (selected-window) (point)))))
         ''}"
       ];
       virtualisation.memorySize = 2048;
@@ -100,7 +113,7 @@ testers.runNixOSTest {
     # line), so it shows the session rather than a frame still being set up.
     # Not a pass condition: after 300 s it's taken anyway.
     try:
-        machine.wait_for_text("entry point", timeout=300)
+        machine.wait_for_text("noteditor-config-home", timeout=300)
     except Exception:
         print("the source file isn't on screen yet; taking the screenshot anyway")
     machine.screenshot("session")

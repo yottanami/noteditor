@@ -1,0 +1,134 @@
+#+TITLE: Adding a plugin
+
+This walks through adding a small plugin, =todo-marks=, which highlights
+=TODO=, =FIXME= and =NOTE= in code with =hl-todo=, a package no other plugin
+uses. Every step is a command or a file to copy; at the end the plugin loads,
+the checks pass, and you can turn it off at build time or at run time.
+
+A plugin is two things:
+- an entry in =nix/plugins.nix=, the manifest: its name, category, Emacs
+  packages and tools. Nix builds Emacs and the launchers from it.
+- an elisp file, =lisp/plugins/<name>/core.el=, with a =<name>/initialize=
+  function that noteditor calls at startup.
+
+* 1. Get a checkout
+#+BEGIN_SRC bash
+$ git clone https://github.com/yottanami/noteditor
+$ cd noteditor
+#+END_SRC
+
+* 2. Add the manifest entry
+Open =nix/plugins.nix=. Its plugins sit in one list, grouped by category. Add
+this entry after the =ai= plugin's, so it's with the rest of the editor
+category:
+#+BEGIN_SRC nix
+  (plugin {
+    name = "todo-marks";
+    category = "editor";
+    description = "TODO, FIXME and NOTE highlighted in code";
+    emacsPackages = [ "hl-todo" ];
+  })
+#+END_SRC
+The fields you can use:
+- =name=: also the directory under =lisp/plugins/= and the prefix of its
+  initialize function.
+- =category=: an existing one (=editor=, =web=, =languages=, =wm=, =theme=,
+  =org=) or a new name.
+- =description=: one line, shown in =docs/plugins.org=.
+- =emacsPackages=: names in nixpkgs' =emacsPackages= (a dotted name is an
+  attribute path). An unknown name stops evaluation and names it. A package
+  that another plugin also lists stays in the build while either is on, so
+  pick one of your own for something you want to turn off.
+- =tools=: names of nixpkgs packages to put on the launchers' =PATH=, such as
+  a language server. Optional.
+- =default=: =false= to leave it out unless someone turns it on. Optional;
+  on by default.
+- =sessions=: =[ "editor" ]= (the default), =[ "wm" ]= or both. Optional.
+
+* 3. Write the elisp
+Create =lisp/plugins/todo-marks/core.el=:
+#+BEGIN_SRC emacs-lisp
+;;; plugins/todo-marks/core.el --- TODO marks -*- lexical-binding: t; -*-
+;;; Commentary:
+;; hl-todo in every programming mode: TODO, FIXME and NOTE stand out.
+;;; Code:
+(require 'lib/pkg/core)
+
+(defun todo-marks/initialize ()
+  "Initialize Noteditor's todo-marks plugin."
+  (pkg/use hl-todo
+    :hook (prog-mode . hl-todo-mode)))
+
+(provide 'plugins/todo-marks/core)
+;;; plugins/todo-marks/core.el ends here
+#+END_SRC
+=pkg/use= is =use-package= over the packages Nix provides: it only configures
+a package, it never downloads one. The manifest check makes sure every
+package a plugin's file configures is in that plugin's =emacsPackages= (or
+core's).
+
+* 4. Let Nix see the new file
+A flake only sees files git knows about:
+#+BEGIN_SRC bash
+$ git add nix/plugins.nix lisp/plugins/todo-marks/core.el
+#+END_SRC
+
+* 5. Regenerate the plugin reference
+=docs/plugins.org= is generated from the manifest, and a check fails when it's
+out of date:
+#+BEGIN_SRC bash
+$ nix build .#plugins-doc && cp result docs/plugins.org && chmod 644 docs/plugins.org
+$ git add docs/plugins.org
+#+END_SRC
+
+* 6. Check it
+#+BEGIN_SRC bash
+$ nix build -L .#checks.x86_64-linux.manifest
+#+END_SRC
+This loads every plugin's file in =emacs --batch= with only its own and core's
+packages, and runs its initialize function; the log has an =ok: todo-marks=
+line. Then everything:
+#+BEGIN_SRC bash
+$ nix flake check
+#+END_SRC
+One of those checks, =session=, boots a NixOS VM and needs KVM (=/dev/kvm=);
+without it Nix stops with "missing system features". On a machine without
+KVM, build every other check instead (CI runs =session= on every pull
+request):
+#+BEGIN_SRC bash
+$ nix build --no-link $(nix eval --raw .#checks.x86_64-linux --apply 'c: toString (map (n: ".#checks.x86_64-linux." + n) (builtins.filter (n: n != "session") (builtins.attrNames c)))')
+#+END_SRC
+
+* 7. See it load
+#+BEGIN_SRC bash
+$ nix run . -- --batch --eval '(princ (format "%s\n" (mapcar (lambda (p) (alist-get (quote name) p)) noteditor-loaded-plugins)))'
+#+END_SRC
+=todo-marks= is in the list it prints. To see it work, open a source file with
+a =TODO= in it, in batch:
+#+BEGIN_SRC bash
+$ printf '# TODO: check this\n' > /tmp/todo-marks.py
+$ nix run . -- --batch /tmp/todo-marks.py --eval '(princ (format "hl-todo-mode: %s\n" (bound-and-true-p hl-todo-mode)))'
+#+END_SRC
+It prints =hl-todo-mode: t=. Without =--batch=, the =TODO= shows in its own colour.
+
+* 8. Turn it off and on
+At build time, which also leaves =hl-todo= out of the build:
+#+BEGIN_SRC bash
+$ nix build --impure --expr '(builtins.getFlake (toString ./.)).packages.${builtins.currentSystem}.noteditor.override { plugins.editor.todo-marks.enable = false; }'
+$ ./result/bin/noteditor --batch --eval '(princ (format "%s\n" (mapcar (lambda (p) (alist-get (quote name) p)) noteditor-loaded-plugins)))'
+$ nix path-info -r ./result | grep -c hl-todo
+#+END_SRC
+=todo-marks= is gone from the list, and the last command prints =0=: no
+=hl-todo= in the build. The NixOS and Home Manager modules have the option
+without any change: =programs.noteditor.plugins.editor.todo-marks.enable = false;=.
+
+At run time, with no rebuild, in =~/.config/noteditor/user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-disabled-plugins '(todo-marks))
+#+END_SRC
+To make it off unless someone asks for it, set =default = false;= in its
+manifest entry instead, regenerate =docs/plugins.org= (step 5), and turn it on
+with =plugins.editor.todo-marks.enable = true;=.
+
+* 9. Send it
+Commit the three files and open a pull request.

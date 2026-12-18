@@ -1,123 +1,200 @@
 * Noteditor
+Noteditor is an Emacs setup that is both a code editor and an X window
+manager. As an editor it's an IDE for C/C++, Python, Ruby, Java, TypeScript,
+JavaScript and Nix, with language servers, tree-sitter and debugging set up.
+Run as a session, EXWM makes Emacs the window manager, so your browser and
+terminal sit in Emacs buffers next to your code. It's for people who live in
+Emacs and use Nix: every Emacs package and every tool it uses comes from
+nixpkgs at build time, so nothing is downloaded when it runs.
+
 [[./share/images/screenshot.png]]
-*Noteditor* is an open-source, all-in-one window manager and text editor designed to streamline your development experience.
-Powered by *Emacs* and *EXWM*. Noteditor started from *FG42*, an Emacs-based editor; its core and plugin layout come from there.
 
-All dependencies — both Emacs packages and the external command-line tools
-noteditor uses — are provided by *Nix* at build time. There is nothing to
-download at runtime and no global state to manage.
+# The screenshot is the VM test's capture; regenerate it with
+# nix build .#checks.x86_64-linux.session && cp result/session.png share/images/screenshot.png
 
-** Requirements
-- Nix with flakes enabled (=experimental-features = nix-command flakes=)
+** Install
+You need Nix with flakes (=experimental-features = nix-command flakes= in
+=nix.conf=).
 
-** Try it without installing
+*** Try it
 #+BEGIN_SRC bash
-# Editor mode
-$ nix run github:yottanami/noteditor
-
-# Window-manager mode
-$ nix run github:yottanami/noteditor#wm
+nix run github:yottanami/noteditor         # the editor
+nix run github:yottanami/noteditor#wm      # the window manager, from a bare X session
 #+END_SRC
 
-** Install on NixOS (as a window-manager session)
-Add noteditor to your flake inputs and enable the module. It then shows up in
-your display manager's session list like any other window manager.
+*** NixOS, with the module
+In your system's =flake.nix=; noteditor then shows up in your display
+manager's session list next to your other sessions:
 #+BEGIN_SRC nix
 {
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.noteditor.url = "github:yottanami/noteditor";
+  inputs.noteditor.inputs.nixpkgs.follows = "nixpkgs";
 
-  # In your NixOS configuration:
-  imports = [ inputs.noteditor.nixosModules.default ];
-  nixpkgs.overlays = [ inputs.noteditor.overlays.default ];
-  programs.noteditor.enable = true;
+  outputs = { nixpkgs, noteditor, ... }: {
+    nixosConfigurations.mymachine = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+        noteditor.nixosModules.default
+        {
+          nixpkgs.overlays = [ noteditor.overlays.default ];
+          programs.noteditor.enable = true;
+        }
+      ];
+    };
+  };
 }
 #+END_SRC
+The module also takes the plugin and app options below
+(=programs.noteditor.plugins=, =programs.noteditor.apps=) and starts dunst for
+notifications.
 
-** Install into a profile
-#+BEGIN_SRC bash
-$ nix profile install github:yottanami/noteditor
-$ noteditor        # editor mode
-$ noteditor-wm     # window-manager mode
+*** NixOS, without the module
+The package alone is enough for a session: it provides =noteditor= to the
+display manager. In the same =flake.nix=, replace the module's lines in
+=modules= with:
+#+BEGIN_SRC nix
+        ({ pkgs, ... }: {
+          nixpkgs.overlays = [ noteditor.overlays.default ];
+          services.displayManager.sessionPackages = [ pkgs.noteditor ];
+          environment.systemPackages = [ pkgs.noteditor ];
+        })
 #+END_SRC
 
-** Install with Home Manager (any distribution)
+*** Into your profile
+#+BEGIN_SRC bash
+nix profile install github:yottanami/noteditor
+noteditor        # the editor
+noteditor-wm     # the window manager
+#+END_SRC
+
+*** Other Linux distributions
+On Ubuntu, Arch, Fedora and the like, install into your profile as above,
+then make the session visible to your display manager (GDM, SDDM, LightDM),
+which only looks in =/usr/share/xsessions=:
+#+BEGIN_SRC bash
+sudo "$(command -v noteditor-install-session)"
+#+END_SRC
+=sudo= resets =PATH= on most distributions, hence =command -v=. If it prints
+nothing, your profile isn't on your =PATH=: the Nix installer sets that up,
+but a distribution's own Nix package may not (Ubuntu's =nix-bin= doesn't).
+Add this to =~/.profile= and log in again:
+#+BEGIN_SRC bash
+export PATH="$HOME/.nix-profile/bin:$PATH"
+#+END_SRC
+The session file points at your profile's =noteditor-wm=, not at a store
+path, so it keeps working after upgrades. =--uninstall= removes it again.
+=--user NAME= installs it for another account; a name that doesn't exist is an
+error (exit status 1), and nothing is written. On NixOS use the module or
+=sessionPackages= instead; the command refuses to run there.
+
+=tests/other-distro.sh= checks all this on Ubuntu 24.04 with single-user Nix.
+It needs only Nix on the host, and no root.
+
+*** Home Manager
+On any distribution. In your Home Manager configuration, with noteditor as a
+flake input:
 #+BEGIN_SRC nix
 { inputs, ... }:
 {
   imports = [ inputs.noteditor.homeManagerModules.default ];
   programs.noteditor = {
     enable = true;
-    plugins.languages.java.enable = false;   # the same options as the NixOS module
-    apps.terminal = "xterm";
     userConfig = ''
-      (setq noteditor-apps '((browser . "firefox")))
-    '';                                       # or userConfigFile = ./user.el;
+      (setq noteditor-apps '((terminal . "xterm")))
+    '';
   };
 }
 #+END_SRC
-=userConfig= becomes =~/.config/noteditor/user.el=. With
-=apps.notifications= (the default) Home Manager also starts dunst.
+=userConfig= becomes =~/.config/noteditor/user.el= (or set =userConfigFile =
+./user.el;=). It takes the same =plugins= and =apps= options as the NixOS
+module, and starts dunst for notifications. For the window-manager session
+outside NixOS, run =noteditor-install-session= once, as above.
 
-** The window-manager session outside NixOS
-On Ubuntu, Arch, Fedora and the like, the display manager (GDM, SDDM,
-LightDM) only looks in =/usr/share/xsessions= and can't see the Nix profile.
-After installing noteditor into your profile (with =nix profile install= or
-Home Manager), check that the profile is on your =PATH=: the Nix installer
-sets that up, but a distribution's own Nix package may not (Ubuntu's
-=nix-bin= doesn't). If =command -v noteditor= prints nothing, add this to
-=~/.profile= and log in again:
-#+BEGIN_SRC bash
-export PATH="$HOME/.nix-profile/bin:$PATH"
-#+END_SRC
-Then put the session there once:
-#+BEGIN_SRC bash
-$ sudo "$(command -v noteditor-install-session)"
-#+END_SRC
-=sudo= resets =PATH= on most distributions, hence =command -v=. The session
-file points at your profile's =noteditor-wm=, not at a store path, so it keeps
-working after upgrades. =--uninstall= removes it again. =--user NAME=
-installs it for another account; a name that doesn't exist is an error (exit
-status 1), and nothing is written. On NixOS use the
-module instead; the command refuses to run there.
+*** From nixpkgs
+noteditor isn't in nixpkgs yet. Once it is, it will be the attribute
+=pkgs.noteditor=.
 
-=tests/other-distro.sh= checks all this on Ubuntu 24.04 with single-user Nix:
-it needs only Nix on the host, and no root.
-
-** Build locally
+*** Build from source
 #+BEGIN_SRC bash
-$ git clone https://github.com/yottanami/noteditor
-$ cd noteditor
-$ nix build            # result/bin/noteditor and result/bin/noteditor-wm
-# or, without flakes:
-$ nix-build
+git clone https://github.com/yottanami/noteditor
+cd noteditor
+nix build              # result/bin/noteditor and result/bin/noteditor-wm
+nix-build              # the same, without flakes
 #+END_SRC
+To write a plugin, see
+[[file:docs/adding-a-plugin.org][docs/adding-a-plugin.org]].
 
 *** Checks, for contributors
 =nix flake check= runs everything CI runs. One check boots a NixOS VM,
 auto-logs in to the noteditor session and waits for EXWM; it needs KVM
 (=/dev/kvm=) to run in reasonable time. To run just that one:
 #+BEGIN_SRC bash
-$ nix build -L .#checks.x86_64-linux.session   # result/session.png is the screenshot
+nix build -L .#checks.x86_64-linux.session   # result/session.png is the screenshot
 #+END_SRC
 Without KVM, Nix refuses the check unless =system-features= includes =kvm=;
 QEMU then emulates the CPU, which is much slower.
 
 ** Configuration
-*** User overrides
-Put your overrides in =~/.config/noteditor/user.el= (or
-=$XDG_CONFIG_HOME/noteditor/user.el=) to extend or override the configuration
-without touching the package. It is read before the plugins load. A
-commented starting point ships as =share/noteditor/user.el.example=. A file at
-the old place, =~/.noteditor/noteditor-user.el=, is still read, with a
-message saying it moved.
+*** user.el
+Your own settings go in =~/.config/noteditor/user.el=, or
+=$XDG_CONFIG_HOME/noteditor/user.el= when =XDG_CONFIG_HOME= is set. It's
+read before the plugins load, so it can set what they read. A file at the old
+places, =~/.config/noteditor/noteditor-user.el= or
+=~/.noteditor/noteditor-user.el=, is still read when there's no =user.el=,
+with a message saying it moved.
 
-*** Adding extra runtime tools
-Browsers, media players and terminals that are unfree or not in nixpkgs
-(e.g. brave, plexamp, alacritty) are not bundled. Add them with
+Start from the example that ships with the package:
+#+BEGIN_SRC bash
+mkdir -p ~/.config/noteditor
+nix build github:yottanami/noteditor -o /tmp/noteditor
+install -m 644 /tmp/noteditor/share/noteditor/share/noteditor/user.el.example ~/.config/noteditor/user.el
+#+END_SRC
+
+*** Choosing plugins
+Every plugin, with its category, default, Emacs packages and tools, is in
+[[file:docs/plugins.org][docs/plugins.org]]. They're all on by default.
+
+At build time, which also leaves the rest out of the Nix closure. A plugin's
+own switch wins over its category's; =core= can't be turned off:
+#+BEGIN_SRC nix
+noteditor.override {
+  plugins = {
+    web.enable = false;                 # a whole category
+    languages.java.enable = false;      # one plugin
+  };
+}
+#+END_SRC
+With the NixOS or Home Manager module, the same switches are options:
+=programs.noteditor.plugins.web.enable = false;= and
+=programs.noteditor.plugins.languages.java.enable = false;=.
+
+At run time, with no rebuild, in =user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-disabled-plugins '(ai web languages))
+#+END_SRC
+A name is the plugin of that name; a name no plugin has is a category
+(=languages=). Where a plugin shares its category's name, =editor= is just the
+editor plugin, and =category:editor= is the whole category (editor, project,
+git, ide and ai). A name that is neither is reported once at startup.
+
+A plugin switched off loads nothing and leaves none of its key bindings or
+setup. An Emacs package two plugins share stays in the build while either is
+on, so its own commands can still exist with one of them off.
+
+Within the language plugins that are on, =noteditor-devel-languages= in
+=user.el= picks which get LSP and tree-sitter:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-devel-languages '(python ruby typescript))
+#+END_SRC
+
+*** Adding tools
+A browser or player that isn't bundled goes on the launchers' =PATH= with
 =extraRuntimeInputs=:
 #+BEGIN_SRC nix
 noteditor.override {
-  extraRuntimeInputs = with pkgs; [ brave alacritty ];
+  extraRuntimeInputs = with pkgs; [ firefox mpv ];
 }
 #+END_SRC
 
@@ -152,9 +229,10 @@ At run time, in =user.el=, any of them:
 Which one wins: =user.el= first, then an app set in Nix (the package's
 =apps= or =programs.noteditor.apps=), then =$TERMINAL=, =$BROWSER= or
 =$MUSIC_PLAYER=, then the default. A Nix app left at its default doesn't
-count as set, so those variables keep working when Nix sets nothing. An unknown name under =apps= or
-=plugins=, in the package or the module, stops evaluation and lists the valid
-names.
+count as set, so those variables keep working when Nix sets nothing.
+
+An unknown name under =apps= or =plugins=, in the package or a module, stops
+evaluation and lists the valid names.
 
 *** Environment variables
 | =NOTEDITOR_HOME=        | Pathname of Noteditor (set by the launcher)          |
@@ -186,83 +264,25 @@ Each runs the app set for it: see [[*Default apps]].
 *** Other keybindings
 | =s-t= |  tab-bar-mode  |
 
-** Plugins
-Every plugin is listed once, in =nix/plugins.nix=: its category, its Emacs
-packages, the tools it puts on the launchers' =PATH= and the elisp it loads
-(=lisp/plugins/<name>/core.el=). Nix builds Emacs and the launchers from that
-list, and the package writes it out as =plugins.json= for Emacs to read, so the
-two never drift apart. =nix flake check= checks the list against the tree.
-
-| Category        | Plugins                                                        |
-|-----------------+----------------------------------------------------------------|
-| core            | =core= (always on)                                             |
-| editor          | =editor=, =project=, =git=, =ide=, =ai=                        |
-| web development | =web=                                                          |
-| languages       | =c-cpp=, =python=, =ruby=, =java=, =typescript=, =javascript=, =nix= |
-| org             | =org=                                                          |
-| window manager  | =wm=                                                           |
-| theme           | =theme=                                                        |
-
-*** Choosing plugins
-At build time, which also leaves the rest out of the Nix closure. A
-plugin's own switch wins over its category's; =core= can't be turned off:
-#+BEGIN_SRC nix
-noteditor.override {
-  plugins = {
-    web.enable = false;                 # a whole category
-    languages.java.enable = false;      # one plugin
-  };
-}
-#+END_SRC
-With the NixOS module, the same switches are options:
-=programs.noteditor.plugins.<category>.enable= and
-=programs.noteditor.plugins.<category>.<plugin>.enable=, each defaulting to the
-manifest.
-
-At run time, with no rebuild, in =user.el=:
-#+BEGIN_SRC emacs-lisp
-(setq noteditor-disabled-plugins '(ai web languages))
-#+END_SRC
-A name is the plugin of that name; a name no plugin has is a category
-(=languages=). Where a plugin shares its category's name, =editor= is just the
-editor plugin, and =category:editor= is the whole category (editor, project,
-git, ide and ai). A name that is neither is reported once at startup.
-A plugin switched off this way loads nothing and leaves none of its key
-bindings or commands, even though its packages are still in the build.
-
-The =wm= plugin is EXWM. It reconfigures displays automatically on monitor
-connect/disconnect. Some docks never send a hot-plug event when only the
-monitor cable (not the dock-laptop link) is unplugged/replugged, which leaves
-an external output "connected" but with no signal; press =s-<f5>= to force a
-re-detection cycle without touching the cable.
-
 ** IDE features
-The =ide= plugin and the language plugins turn noteditor into a multi-language IDE. Highlighting and
-language features are enabled automatically based on the file type — just open
-a file and its language server and tree-sitter mode start on their own.
+The =ide= plugin and the language plugins make noteditor a multi-language IDE.
+Open a file and its language server and tree-sitter mode start on their own.
 
-*** Languages
-Out of the box: *C/C++*, *Python*, *Ruby*, *Java*, *TypeScript* and
-*JavaScript*. Each gets LSP (via =lsp-mode=), tree-sitter highlighting (the
-built-in =*-ts-mode=) and, where available, debugging (=dap-mode=). Every
-language server is bundled by Nix — nothing is installed at runtime.
+The languages: *C/C++*, *Python*, *Ruby*, *Java*, *TypeScript*, *JavaScript*
+and *Nix*. Each gets LSP (=lsp-mode=), tree-sitter highlighting (the built-in
+=*-ts-mode=) and, where there is one, debugging (=dap-mode=). Every language
+server comes from nixpkgs with the package; nothing is installed at run time.
 
-*** Selecting languages
-All six languages are on by default. To enable only a subset, set
-=noteditor-devel-languages= in your =user.el= *before* the plugin
-loads:
-#+BEGIN_SRC emacs-lisp
-;; Valid symbols: c-cpp python ruby java typescript javascript
-(setq noteditor-devel-languages '(python ruby typescript))
-#+END_SRC
-This is read at startup — no rebuild is needed to change the set. (Adding a
-*new* language's server binary is still a Nix change in =nix/package.nix=.)
-
-*** Key IDE bindings
 | =M-.=     | Jump to definition                 |
 | =M-?=     | Find references                    |
 | =M-,=     | Jump back                          |
 | =C-c l=   | LSP command prefix                 |
 | =C-x g=   | Magit status                       |
 | =C-c a=   | AI assistant (aidermacs) menu      |
-Diagnostics from LSP are shown on the fly via =flycheck=.
+Diagnostics from LSP show on the fly through =flycheck=.
+
+** Displays
+The =wm= plugin reconfigures displays when a monitor is connected or
+disconnected. Some docks send no hot-plug event when only the monitor cable
+is replugged, which leaves an output "connected" with no signal; =s-<f5>=
+forces a re-detection without touching the cable.

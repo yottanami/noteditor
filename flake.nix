@@ -42,6 +42,8 @@
         {
           default = noteditor;
           inherit noteditor noteditorEmacs;
+          # docs/plugins.org, from the manifest (ideas#1143).
+          plugins-doc = pkgs.writeText "plugins.org" (import ./nix/plugins-doc.nix { inherit (pkgs) lib; });
         }
       );
 
@@ -65,6 +67,18 @@
         {
           # A NixOS VM boots into the session (ideas#1145).
           session = self.packages.${pkgs.stdenv.hostPlatform.system}.noteditor.tests.session;
+
+          # docs/plugins.org is the manifest's (ideas#1143).
+          plugins-doc = pkgs.runCommand "noteditor-plugins-doc-check" { } ''
+            if ! diff -u ${./docs/plugins.org} ${
+              self.packages.${pkgs.stdenv.hostPlatform.system}.plugins-doc
+            }; then
+              echo "docs/plugins.org doesn't match nix/plugins.nix. Regenerate it:"
+              echo "  nix build .#plugins-doc && cp result docs/plugins.org"
+              exit 1
+            fi
+            touch $out
+          '';
 
           # The plugin manifest matches the tree (ideas#1150).
           manifest = pkgs.callPackage ./nix/manifest-check.nix {
