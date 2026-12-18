@@ -26,14 +26,25 @@
 ;; through plain `use-package' with `:ensure nil' -- no network access,
 ;; no package manager bootstrap, no writes to the store.
 
-(defun pkg/initialize ()
+(defvar package-alist)
+(declare-function package-activate "package" (package &optional force))
+
+(defun pkg/initialize (&optional packages)
   "Initialize the package layer.
-Packages are preinstalled by Nix and live on `load-path'.  Activate
-their autoloads (this also runs at a normal startup, but not under
-`--batch', so we call it explicitly), then load `use-package' and make
-sure it never tries to install anything itself."
+Packages are preinstalled by Nix.  Activate the autoloads of PACKAGES (names,
+as strings) and of what they need; with no PACKAGES, of every package.
+Activating only the loaded plugins' packages means a plugin that is off adds
+none of its packages' commands or key bindings (ideas#1151).  Then load
+`use-package' and make sure it never tries to install anything itself."
   (require 'package)
-  (package-activate-all)
+  (if (null packages)
+      (package-activate-all)
+    (package-initialize t)              ; read the descriptions, activate nothing
+    (dolist (name packages)
+      (let ((pkg (intern name)))
+        ;; Names that aren't packages (the tree-sitter grammars) are skipped.
+        (when (assq pkg package-alist)
+          (package-activate pkg)))))
   (require 'use-package)
   (setq use-package-always-ensure nil))
 
