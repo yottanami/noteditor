@@ -52,6 +52,8 @@ runCommand "noteditor-home-manager" { } ''
   f=${home.config.home-files}/.config/noteditor/user.el
   echo "user.el:"; cat $f
   grep -qx '(setq noteditor-from-home-manager t)' $f
+  # The first line is the lexical-binding cookie (ideas#1158).
+  head -1 $f | grep -q 'lexical-binding: t' 
   # The installed noteditor reads that user.el.
   export HOME=$(mktemp -d) XDG_CONFIG_HOME=
   mkdir -p $HOME/.config/noteditor && cp $f $HOME/.config/noteditor/user.el

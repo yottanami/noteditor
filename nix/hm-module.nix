@@ -76,7 +76,8 @@ in
 
     xdg.configFile."noteditor/user.el" =
       if cfg.userConfig != null then
-        { text = cfg.userConfig; }
+        # With the cookie, as Emacs 31 expects of every Lisp file (ideas#1158).
+        { text = ";;; user.el -*- lexical-binding: t; -*-\n" + cfg.userConfig; }
       else
         lib.mkIf (cfg.userConfigFile != null) { source = cfg.userConfigFile; };
 
