@@ -49,6 +49,16 @@ $ nix build            # result/bin/noteditor and result/bin/noteditor-wm
 $ nix-build
 #+END_SRC
 
+*** Checks, for contributors
+=nix flake check= runs everything CI runs. One check boots a NixOS VM,
+auto-logs in to the noteditor session and waits for EXWM; it needs KVM
+(=/dev/kvm=) to run in reasonable time. To run just that one:
+#+BEGIN_SRC bash
+$ nix build -L .#checks.x86_64-linux.session   # result/session.png is the screenshot
+#+END_SRC
+Without KVM, Nix refuses the check unless =system-features= includes =kvm=;
+QEMU then emulates the CPU, which is much slower.
+
 ** Configuration
 *** User overrides
 Put your overrides in =~/.config/noteditor/user.el= (or

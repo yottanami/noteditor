@@ -4,15 +4,16 @@
 #
 # This file is the one that goes into nixpkgs as
 # pkgs/by-name/no/noteditor/package.nix (ideas#1144), with the files it
-# imports next to it: plugins.nix, choices.nix, apps.nix and emacs.nix.  It
-# takes only nixpkgs' own arguments; the flake overrides `src' with the
-# working tree.
+# imports next to it: plugins.nix, choices.nix, apps.nix, emacs.nix and
+# session-test.nix.  It takes only nixpkgs' own arguments; the flake
+# overrides `src' with the working tree.
 {
   lib,
   stdenvNoCC,
   makeWrapper,
   fetchFromGitHub,
   callPackage,
+  testers,
 
   # The plugin manifest: the Emacs packages, the runtime tools and the
   # launchers' environment come from it (ideas#1150), as does plugins.json,
@@ -215,6 +216,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     apps = appsResolved;
     manifest = resolved;
     emacs = noteditorEmacs;
+    # Boots a NixOS VM into the session (ideas#1145).
+    tests.session = import ./session-test.nix {
+      inherit testers;
+      package = finalAttrs.finalPackage;
+    };
   };
 
   meta = {
