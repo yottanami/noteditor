@@ -356,15 +356,20 @@ your project (or install it), and the server starts when you open a Ruby
 file there.
 
 **** java
-Java with =jdtls= on JDK 21, and debugging through =dap-java=
-(=M-x dap-debug=). The first time a project opens, jdtls takes a while to
-index it.
+Java with =jdtls=, and debugging through =dap-java= (=M-x dap-debug=).
+Projects build with JDK 21 (=JAVA_HOME=); jdtls itself runs on its own
+JDK 25. Each project gets its own jdtls, and the first time a project opens
+it takes a while to index it. jdtls keeps its configuration, workspaces and
+logs under =~/.cache/noteditor/jdtls/= (or =$XDG_CACHE_HOME=); deleting that
+directory makes it start fresh.
 
 **** typescript
-TypeScript and TSX with =typescript-language-server= on Node.js.
+TypeScript and TSX with =typescript-language-server= on Node.js, using
+TypeScript 5's =tsserver= from the build.
 
 **** javascript
-JavaScript with =typescript-language-server= on Node.js.
+JavaScript with =typescript-language-server= on Node.js, using TypeScript
+5's =tsserver= from the build.
 
 **** nix
 Nix with =nix-mode= and the =nixd= language server.
