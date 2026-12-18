@@ -1,0 +1,119 @@
+#+TITLE: Adding a plugin
+
+This walks through adding a small plugin, =rainbow=, which colours nested
+brackets in programming modes with =rainbow-delimiters=. Every step is a
+command or a file to copy; at the end the plugin loads, =nix flake check=
+passes, and you can turn it off at build time or at run time.
+
+A plugin is two things:
+- an entry in =nix/plugins.nix=, the manifest: its name, category, Emacs
+  packages and tools. Nix builds Emacs and the launchers from it.
+- an elisp file, =lisp/plugins/<name>/core.el=, with a =<name>/initialize=
+  function that noteditor calls at startup.
+
+* 1. Get a checkout
+#+BEGIN_SRC bash
+$ git clone https://github.com/yottanami/noteditor
+$ cd noteditor
+#+END_SRC
+
+* 2. Add the manifest entry
+Open =nix/plugins.nix=. Its plugins sit in one list, grouped by category. Add
+this entry after the =ai= plugin's, so it's with the rest of the editor
+category:
+#+BEGIN_SRC nix
+  (plugin {
+    name = "rainbow";
+    category = "editor";
+    description = "Rainbow brackets in programming modes";
+    emacsPackages = [ "rainbow-delimiters" ];
+  })
+#+END_SRC
+The fields you can use:
+- =name=: also the directory under =lisp/plugins/= and the prefix of its
+  initialize function.
+- =category=: an existing one (=editor=, =web=, =languages=, =wm=, =theme=,
+  =org=) or a new name.
+- =description=: one line, shown in =docs/plugins.org=.
+- =emacsPackages=: names in nixpkgs' =emacsPackages= (a dotted name is an
+  attribute path). An unknown name stops evaluation and names it.
+- =tools=: names of nixpkgs packages to put on the launchers' =PATH=, such as
+  a language server. Optional.
+- =default=: =false= to leave it out unless someone turns it on. Optional;
+  on by default.
+- =sessions=: =[ "editor" ]= (the default), =[ "wm" ]= or both. Optional.
+
+* 3. Write the elisp
+Create =lisp/plugins/rainbow/core.el=:
+#+BEGIN_SRC emacs-lisp
+;;; plugins/rainbow/core.el --- Rainbow brackets -*- lexical-binding: t; -*-
+;;; Commentary:
+;; rainbow-delimiters in every programming mode.
+;;; Code:
+(require 'lib/pkg/core)
+
+(defun rainbow/initialize ()
+  "Initialize Noteditor's rainbow plugin."
+  (pkg/use rainbow-delimiters
+    :hook (prog-mode . rainbow-delimiters-mode)))
+
+(provide 'plugins/rainbow/core)
+;;; plugins/rainbow/core.el ends here
+#+END_SRC
+=pkg/use= is =use-package= over the packages Nix provides: it only configures
+a package, it never downloads one. The manifest check makes sure every
+package a plugin's file configures is in that plugin's =emacsPackages= (or
+core's).
+
+* 4. Let Nix see the new file
+A flake only sees files git knows about:
+#+BEGIN_SRC bash
+$ git add nix/plugins.nix lisp/plugins/rainbow/core.el
+#+END_SRC
+
+* 5. Regenerate the plugin reference
+=docs/plugins.org= is generated from the manifest, and a check fails when it's
+out of date:
+#+BEGIN_SRC bash
+$ nix build .#plugins-doc && cp result docs/plugins.org && chmod 644 docs/plugins.org
+$ git add docs/plugins.org
+#+END_SRC
+
+* 6. Check it
+#+BEGIN_SRC bash
+$ nix build -L .#checks.x86_64-linux.manifest
+#+END_SRC
+This loads every plugin's file in =emacs --batch= with only its own and core's
+packages, and runs its initialize function; the log has an =ok: rainbow= line.
+Then everything:
+#+BEGIN_SRC bash
+$ nix flake check
+#+END_SRC
+
+* 7. See it load
+#+BEGIN_SRC bash
+$ nix run . -- --batch --eval '(princ (format "%s\n" (mapcar (lambda (p) (alist-get (quote name) p)) noteditor-loaded-plugins)))'
+#+END_SRC
+=rainbow= is in the list it prints. Without =--batch=, open any source file:
+its brackets are coloured by depth.
+
+* 8. Turn it off and on
+At build time, which also leaves =rainbow-delimiters= out of the build:
+#+BEGIN_SRC bash
+$ nix build --impure --expr '(builtins.getFlake (toString ./.)).packages.${builtins.currentSystem}.noteditor.override { plugins.editor.rainbow.enable = false; }'
+$ ./result/bin/noteditor --batch --eval '(princ (format "%s\n" (mapcar (lambda (p) (alist-get (quote name) p)) noteditor-loaded-plugins)))'
+#+END_SRC
+=rainbow= is gone from the list. The NixOS and Home Manager modules have the
+option without any change:
+=programs.noteditor.plugins.editor.rainbow.enable = false;=.
+
+At run time, with no rebuild, in =~/.config/noteditor/user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-disabled-plugins '(rainbow))
+#+END_SRC
+To make it off unless someone asks for it, set =default = false;= in its
+manifest entry instead, regenerate =docs/plugins.org= (step 5), and turn it on
+with =plugins.editor.rainbow.enable = true;=.
+
+* 9. Send it
+Commit the three files and open a pull request.

@@ -1,0 +1,183 @@
+#+TITLE: Plugins
+
+Every plugin noteditor has, generated from =nix/plugins.nix=; don't edit this
+page by hand.  To turn plugins on and off, see "Choosing plugins" in the
+README; to write one, see =docs/adding-a-plugin.org=.
+
+** core
+*** core
+The package layer: use-package over the packages Nix provides.
+
+- Category: =core=
+- On by default: yes, always (core can't be turned off)
+- Loads in: editor and window manager
+- Emacs packages: =use-package=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/core/core.el=
+
+** editor
+*** editor
+Editing basics: navigation, search, windows, mode line, key hints.
+
+- Category: =editor=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =exec-path-from-shell=, =smart-mode-line=, =discover=, =avy=, =ace-window=, =ctrlf=, =treemacs=, =which-key=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/editor/core.el=
+
+*** project
+Projects: projectile, file search with ag and ripgrep, the project tree.
+
+- Category: =editor=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =projectile=, =projectile-ripgrep=, =ag=, =helm-ag=, =treemacs-projectile=
+- Tools on the launchers' =PATH=: =fd=, =silver-searcher-ng=
+- Elisp: =lisp/plugins/project/core.el=
+
+*** git
+Git: magit and change markers in the gutter.
+
+- Category: =editor=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =magit=, =diff-hl=
+- Tools on the launchers' =PATH=: =openssh=
+- Elisp: =lisp/plugins/git/core.el=
+
+*** ide
+IDE: LSP, debugging, linting, completion, snippets and tree-sitter for the language plugins.
+
+- Category: =editor=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =lsp-mode=, =lsp-ui=, =helm-lsp=, =lsp-treemacs=, =dap-mode=, =hydra=, =flycheck=, =treesit-auto=, =treesit-grammars.with-all-grammars=, =company=, =company-box=, =yasnippet=, =rainbow-delimiters=, =edbi=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/ide/core.el=
+
+*** ai
+AI pair programming with aider (aidermacs).
+
+- Category: =editor=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =aidermacs=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/ai/core.el=
+
+** web
+*** web
+Web development: HTML templates, Svelte, Haml and YAML.
+
+- Category: =web=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =web-mode=, =svelte-mode=, =haml-mode=, =yaml-mode=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/web/core.el=
+
+** languages
+*** c-cpp
+C and C++: clangd and debugging with lldb.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: none
+- Tools on the launchers' =PATH=: =clang-tools=, =lldb=
+- Elisp: =lisp/plugins/c-cpp/core.el=
+
+*** python
+Python: pylsp and debugging with debugpy.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: none
+- Tools on the launchers' =PATH=: =python3= with python-lsp-server, debugpy
+- Elisp: =lisp/plugins/python/core.el=
+
+*** ruby
+Ruby: LSP through ruby-lsp when the project has it.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: none
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/ruby/core.el=
+
+*** java
+Java: jdtls and debugging, on JDK 21.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =lsp-java=
+- Tools on the launchers' =PATH=: =jdt-language-server=, =jdk21=
+- Environment: =JAVA_HOME=, =NOTEDITOR_JDTLS_HOME=
+- Elisp: =lisp/plugins/java/core.el=
+
+*** typescript
+TypeScript: typescript-language-server and tsc.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =typescript-mode=
+- Tools on the launchers' =PATH=: =typescript-language-server=, =typescript=, =nodejs=
+- Elisp: =lisp/plugins/typescript/core.el=
+
+*** javascript
+JavaScript: typescript-language-server.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: none
+- Tools on the launchers' =PATH=: =typescript-language-server=, =nodejs=
+- Elisp: =lisp/plugins/javascript/core.el=
+
+*** nix
+Nix: nix-mode and the nixd language server.
+
+- Category: =languages=
+- On by default: yes
+- Loads in: editor only
+- Emacs packages: =nix-mode=
+- Tools on the launchers' =PATH=: =nixd=
+- Elisp: =lisp/plugins/nix/core.el=
+
+** wm
+*** wm
+The EXWM window manager: workspaces, displays, tray and launchers.
+
+- Category: =wm=
+- On by default: yes
+- Loads in: window manager only
+- Emacs packages: =exwm=
+- Tools on the launchers' =PATH=: =xrandr=, =flameshot=, =alacritty=, =xdg-utils=, =dunst=, =xfce4-power-manager=, =snixembed=, =networkmanagerapplet=, =blueman=, =pasystray=, =pavucontrol=
+- Elisp: =lisp/plugins/wm/core.el=
+
+** theme
+*** theme
+Looks: the theme, the mode line and the splash screen.
+
+- Category: =theme=
+- On by default: yes
+- Loads in: editor and window manager
+- Emacs packages: =dracula-theme=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/theme/core.el=
+
+** org
+*** org
+Org mode notes with org-roam.
+
+- Category: =org=
+- On by default: yes
+- Loads in: editor and window manager
+- Emacs packages: =org-roam=
+- Tools on the launchers' =PATH=: none
+- Elisp: =lisp/plugins/org/core.el=
