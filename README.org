@@ -9,6 +9,9 @@ nixpkgs at build time, so nothing is downloaded when it runs.
 
 [[./share/images/screenshot.png]]
 
+# The screenshot is the VM test's capture; regenerate it with
+# nix build .#checks.x86_64-linux.session && cp result/session.png share/images/screenshot.png
+
 ** Install
 You need Nix with flakes (=experimental-features = nix-command flakes= in
 =nix.conf=).
@@ -120,8 +123,18 @@ cd noteditor
 nix build              # result/bin/noteditor and result/bin/noteditor-wm
 nix-build              # the same, without flakes
 #+END_SRC
-=nix flake check= runs every check CI runs. To write a plugin, see
+To write a plugin, see
 [[file:docs/adding-a-plugin.org][docs/adding-a-plugin.org]].
+
+*** Checks, for contributors
+=nix flake check= runs everything CI runs. One check boots a NixOS VM,
+auto-logs in to the noteditor session and waits for EXWM; it needs KVM
+(=/dev/kvm=) to run in reasonable time. To run just that one:
+#+BEGIN_SRC bash
+nix build -L .#checks.x86_64-linux.session   # result/session.png is the screenshot
+#+END_SRC
+Without KVM, Nix refuses the check unless =system-features= includes =kvm=;
+QEMU then emulates the CPU, which is much slower.
 
 ** Configuration
 *** user.el

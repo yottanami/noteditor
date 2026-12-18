@@ -8,12 +8,23 @@ on:
 jobs:
   flake-check:
     runs-on: ubuntu-latest
+    # The whole run stays under 30 minutes (ideas#1145).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The session check boots a NixOS VM (ideas#1145); the standard runner
+      # has KVM, but /dev/kvm isn't open to the runner user by default.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: cachix/install-nix-action@v27
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+            system-features = nixos-test benchmark big-parallel kvm
       - run: nix flake check --all-systems
       - run: nix build .#noteditor
       # Plugin choices (ideas#1151): only core, and every plugin, each started
@@ -23,3 +34,9 @@ jobs:
         run: nix build -L .#checks.x86_64-linux.minimal
       - name: full build (every plugin) starts
         run: nix build -L .#checks.x86_64-linux.full
+      # A NixOS VM auto-logs in to the session and EXWM comes up (ideas#1145).
+      - name: session boots in a VM
+        run: |
+          nix build -L .#checks.x86_64-linux.session
+          # flake check built it without -L: show how long the boot took.
+          nix log .#checks.x86_64-linux.session | grep -E 'finished: subtest|session up'

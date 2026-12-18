@@ -30,22 +30,31 @@ let
 
   categories = lib.unique (map (p: p.category) manifest);
 
-  plugin = p: ''
-    *** ${p.name}
-    ${p.description}.
+  plugin =
+    p:
+    ''
+      *** ${p.name}
+      ${p.description}.
 
-    - Category: ${code p.category}
-    - On by default: ${if p.category == "core" then "yes, always (core can't be turned off)" else if p.default then "yes" else "no"}
-    - Loads in: ${sessions p.sessions}
-    - Emacs packages: ${list p.emacsPackages}
-    - Tools on the launchers' =PATH=: ${tools p.tools}
-  ''
-  + lib.optionalString (p.env != { }) ''
-    - Environment: ${lib.concatMapStringsSep ", " code (lib.attrNames p.env)}
-  ''
-  + ''
-    - Elisp: =lisp/${p.file}=
-  '';
+      - Category: ${code p.category}
+      - On by default: ${
+        if p.category == "core" then
+          "yes, always (core can't be turned off)"
+        else if p.default then
+          "yes"
+        else
+          "no"
+      }
+      - Loads in: ${sessions p.sessions}
+      - Emacs packages: ${list p.emacsPackages}
+      - Tools on the launchers' =PATH=: ${tools p.tools}
+    ''
+    + lib.optionalString (p.env != { }) ''
+      - Environment: ${lib.concatMapStringsSep ", " code (lib.attrNames p.env)}
+    ''
+    + ''
+      - Elisp: =lisp/${p.file}=
+    '';
 
   category = c: ''
     ** ${c}
