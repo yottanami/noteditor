@@ -104,7 +104,7 @@ let
   binPath = lib.makeBinPath runtimeTools;
   # A build with no tools (only core) adds nothing to PATH: makeWrapper
   # refuses an empty --prefix.
-  # NOTEDITOR_TOOL_PATH names the same directories, so the editor plugin can
+  # NOTEDITOR_TOOL_PATH names the same directories, so the basics plugin can
   # put them back in front after exec-path-from-shell swaps in the login
   # shell's PATH (ideas#1170).
   pathFlag = lib.optionalString (

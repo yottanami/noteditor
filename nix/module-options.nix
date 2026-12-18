@@ -15,6 +15,16 @@ let
   categories = lib.unique (map (p: p.category) manifest);
   inCategory = c: lib.filter (p: p.category == c) manifest;
   isSet = opt: opt.highestPrio < (lib.mkOptionDefault { }).priority;
+
+  # Plugins renamed since a release, by category: old name -> new.  The old
+  # option keeps working for one release with a warning (ideas#1171: the
+  # editor plugin is basics, so no plugin shares a name with a category).
+  renamed = {
+    editor = {
+      editor = "basics";
+    };
+  };
+  renamedIn = c: renamed.${c} or { };
   freeform = lib.types.attrsOf lib.types.anything;
 
   # Choices made under `where', in `scope': fails naming any key that isn't one.
@@ -26,7 +36,9 @@ let
     if unknown == [ ] then
       true
     else
-      throw "noteditor: programs.noteditor.${where} has no ${lib.concatStringsSep ", " unknown}; the names are ${lib.concatStringsSep ", " (lib.remove "choices" known)}";
+      throw "noteditor: programs.noteditor.${where} has no ${lib.concatStringsSep ", " unknown}; the names are ${
+        lib.concatStringsSep ", " (lib.subtractLists [ "choices" "warnings" ] known)
+      }";
 
   pluginModule =
     c: p:
@@ -56,7 +68,14 @@ let
     in
     {
       freeformType = freeform;
+      imports = lib.mapAttrsToList (old: new: lib.mkRenamedOptionModule [ old ] [ new ]) (renamedIn c);
       options = {
+        # The renames' warnings, which the modules pass on to `warnings'.
+        warnings = lib.mkOption {
+          internal = true;
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+        };
         enable = lib.mkOption {
           type = lib.types.bool;
           default = lib.any (p: p.default) (inCategory c);
@@ -73,8 +92,10 @@ let
               [
                 "enable"
                 "choices"
+                "warnings"
               ]
               ++ names
+              ++ lib.attrNames (renamedIn c)
             ) config;
             lib.optionalAttrs (isSet options.enable) { inherit (config) enable; }
             // lib.filterAttrs (_: v: v != { }) (lib.genAttrs names (n: config.${n}.choices));
@@ -149,6 +170,13 @@ in
     default = { };
     description = "The default apps: what each fast-dial key and the session start (see nix/apps.nix).";
   };
+
+  # Warnings from renamed plugin options, for the module's `warnings'.
+  pluginWarnings =
+    plugins:
+    lib.concatMap (
+      c: map (w: "noteditor, in programs.noteditor.plugins.${c}: ${w}") plugins.${c}.warnings
+    ) categories;
 
   # The plugin choices the configuration set, for the package's `plugins'.
   pluginChoices =

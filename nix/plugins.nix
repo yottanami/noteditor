@@ -62,7 +62,8 @@ in
     sessions = both;
   })
   (plugin {
-    name = "editor";
+    # Not "editor": no plugin shares a name with a category (ideas#1171).
+    name = "basics";
     category = "editor";
     description = "Editing basics: navigation, search, windows, mode line, key hints";
     emacsPackages = [
