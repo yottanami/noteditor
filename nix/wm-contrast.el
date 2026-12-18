@@ -69,11 +69,23 @@ colour table."
 (defun wm-contrast--unspecified-p (v)
   (or (null v) (eq v 'unspecified) (and (stringp v) (string-prefix-p "unspecified" v))))
 
+(defvar wm-contrast--set (make-hash-table :test #'equal)
+  "(FACE . ATTR) to the value `theme/load-wm-theme' gave it, `unspecified'
+included.  A face attribute alone can't tell \"set to unspecified\" (which
+on a real frame shows the default, over leuven's spec) from \"never set\".")
+
+(defun wm-contrast--record (face _frame &rest args)
+  "Remember every attribute `set-face-attribute' gives FACE."
+  (cl-loop for (attr value) on args by #'cddr
+           do (puthash (cons face attr) value wm-contrast--set)))
+
 (defun wm-contrast--resolve (face attr &optional seen)
   "FACE's ATTR as a graphical light frame shows it, or nil."
   (unless (memq face seen)
-    (let ((own (face-attribute face attr))
-          (plist (wm-contrast--spec-plist face)))
+    (let* ((set (gethash (cons face attr) wm-contrast--set 'none))
+           (own (face-attribute face attr))
+           ;; What the WM theme set wins over leuven, even `unspecified'.
+           (plist (if (eq set 'none) (wm-contrast--spec-plist face) nil)))
       (cond
        ((not (wm-contrast--unspecified-p own)) own)
        ((not (wm-contrast--unspecified-p (plist-get plist attr))) (plist-get plist attr))
@@ -89,19 +101,6 @@ colour table."
 (defconst wm-contrast-faces
   ;; (FACE . WHERE): the face's own background if it has one, else WHERE's.
   '((default . default)
-    (font-lock-comment-face . default)
-    (font-lock-comment-delimiter-face . default)
-    (font-lock-doc-face . default)
-    (font-lock-string-face . default)
-    (font-lock-keyword-face . default)
-    (font-lock-builtin-face . default)
-    (font-lock-function-name-face . default)
-    (font-lock-variable-name-face . default)
-    (font-lock-type-face . default)
-    (font-lock-constant-face . default)
-    (font-lock-warning-face . default)
-    (font-lock-preprocessor-face . default)
-    (font-lock-negation-char-face . default)
     (line-number . default)
     (line-number-current-line . default)
     (minibuffer-prompt . default)
@@ -111,12 +110,24 @@ colour table."
     (mode-line-buffer-id . mode-line)
     (mode-line-inactive . mode-line-inactive)))
 
+(defun wm-contrast--faces ()
+  "The faces to measure: the fixed ones, plus every font-lock face Emacs has."
+  (append (list (car wm-contrast-faces))
+          (mapcar (lambda (f) (cons f 'default))
+                  (sort (cl-remove-if-not (lambda (f) (string-prefix-p "font-lock-" (symbol-name f))) (face-list))
+                        (lambda (a b) (string< (symbol-name a) (symbol-name b)))))
+          (cdr wm-contrast-faces)))
+
 (defun wm-contrast-run ()
   "Print every face's ratio and the theme checks; exit 1 on any failure."
+  ;; Run the WM theme again, recording what it sets.
+  (advice-add 'set-face-attribute :before #'wm-contrast--record)
+  (unwind-protect (theme/load-wm-theme)
+    (advice-remove 'set-face-attribute #'wm-contrast--record))
   (let* ((default-fg (wm-contrast--resolve 'default :foreground))
          (default-bg (wm-contrast--resolve 'default :background))
          (failed nil))
-    (dolist (entry wm-contrast-faces)
+    (dolist (entry (wm-contrast--faces))
       (let* ((face (car entry))
              (where (cdr entry))
              (where-fg (wm-contrast--attr where :foreground default-fg))
