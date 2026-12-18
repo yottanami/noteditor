@@ -92,31 +92,48 @@ $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
 ;; plugin names or category names, as symbols.  No rebuild is needed to turn a
 ;; plugin off; one that isn't in the build needs a rebuild to turn on.
 (defvar noteditor-disabled-plugins nil
-  "Plugins (or categories) not to load, e.g. \='(org web).
-Core can't be turned off.")
+  "Plugins not to load, by name, e.g. \='(org web).
+A name means the plugin of that name; a name that isn't a plugin's means the
+category (\='languages).  To turn a whole category off when a plugin shares
+its name, write it with category: in front, e.g. \='category:editor (the
+editor category is the editor, project, git, ide and ai plugins).  Core can't
+be turned off.")
 
 (defvar noteditor-enabled-plugins nil
-  "Plugins (or categories) to load that the build left out.
+  "Plugins to load that the build left out, named as in `noteditor-disabled-plugins'.
 Only says that they need a rebuild with them enabled.")
 
-(defun noteditor--named-p (plugin names)
-  "Whether PLUGIN's name or category is in NAMES."
-  (or (memq (intern (alist-get 'name plugin)) names)
-      (memq (intern (alist-get 'category plugin)) names)))
+(defun noteditor--expand (names plugins what)
+  "The names of the PLUGINS that NAMES cover, saying so for any unknown name.
+WHAT names the variable in the message."
+  (let (out)
+    (dolist (n names)
+      (let* ((s (symbol-name n))
+             (cat (and (string-prefix-p "category:" s) (substring s 9)))
+             (hits (cond
+                    (cat (seq-filter (lambda (p) (equal (alist-get 'category p) cat)) plugins))
+                    ((seq-filter (lambda (p) (equal (alist-get 'name p) s)) plugins))
+                    (t (seq-filter (lambda (p) (equal (alist-get 'category p) s)) plugins)))))
+        (if hits
+            (dolist (p hits) (push (alist-get 'name p) out))
+          (message "Noteditor: %s names %s, which is neither a plugin nor a category" what s))))
+    (delete-dups out)))
 
 (defun noteditor-session-plugins (plugins session)
   "The PLUGINS this SESSION loads, in order, saying why any choice is ignored."
-  (let (out)
+  (let ((off (noteditor--expand noteditor-disabled-plugins plugins "noteditor-disabled-plugins"))
+        (on (noteditor--expand noteditor-enabled-plugins plugins "noteditor-enabled-plugins"))
+        out)
     (dolist (plugin plugins)
       (let ((name (alist-get 'name plugin))
             (core (equal (alist-get 'category plugin) "core")))
         (cond
-         ((and (noteditor--named-p plugin noteditor-disabled-plugins) core)
+         ((and (member name off) core)
           (message "Noteditor: %s is core and can't be turned off; loading it anyway" name)
           (push plugin out))
-         ((noteditor--named-p plugin noteditor-disabled-plugins))
+         ((member name off))
          ((not (alist-get 'built plugin))
-          (when (noteditor--named-p plugin noteditor-enabled-plugins)
+          (when (member name on)
             (message "Noteditor: plugin %s isn't in this build; rebuild with it enabled to use it" name)))
          ((member session (alist-get 'sessions plugin))
           (push plugin out)))))
@@ -132,14 +149,17 @@ it belongs to (the window-manager session still has magit's commands, as
 before).  A plugin switched off leaves its packages, and their key bindings,
 inactive.")
 
-(let ((plugins (noteditor-plugins)))
+(let* ((plugins (noteditor-plugins))
+       (off (let ((inhibit-message t) (message-log-max nil))
+              ;; Quietly: noteditor-session-plugins says what's wrong, once.
+              (noteditor--expand noteditor-disabled-plugins plugins ""))))
   (setq noteditor-loaded-plugins (noteditor-session-plugins plugins (noteditor-session)))
   (setq noteditor-active-packages
         (delete-dups
          (mapcan (lambda (p)
                    (when (and (alist-get 'built p)
                               (or (equal (alist-get 'category p) "core")
-                                  (not (noteditor--named-p p noteditor-disabled-plugins))))
+                                  (not (member (alist-get 'name p) off))))
                      (copy-sequence (alist-get 'emacsPackages p))))
                  plugins))))
 (dolist (plugin noteditor-loaded-plugins)

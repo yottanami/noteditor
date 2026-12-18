@@ -130,8 +130,12 @@ manifest.
 
 At run time, with no rebuild, in =user.el=:
 #+BEGIN_SRC emacs-lisp
-(setq noteditor-disabled-plugins '(ai web))   ; plugin or category names
+(setq noteditor-disabled-plugins '(ai web languages))
 #+END_SRC
+A name is the plugin of that name; a name no plugin has is a category
+(=languages=). Where a plugin shares its category's name, =editor= is just the
+editor plugin, and =category:editor= is the whole category (editor, project,
+git, ide and ai). A name that is neither is reported once at startup.
 A plugin switched off this way loads nothing and leaves none of its key
 bindings or commands, even though its packages are still in the build.
 

@@ -134,6 +134,24 @@ in
         else [ "$got" != "${c.command}" ] || exit 1; fi
       done
     '') bindingCases}
+    # A name is the plugin first (qa on PR 13): the editor plugin alone off
+    # keeps git, project, ide and ai; category:editor turns them all off; a
+    # name that is neither says so once.
+    probe='(princ (format "BIND %S %S\n" (key-binding (kbd "s-j")) (key-binding (kbd "C-x g"))))'
+    for case in "editor:nil magit-status" "category:editor:nil nil" "nosuchplugin:avy-goto-word-1 magit-status"; do
+      name=''${case%%:*}; rest=''${case#*:}
+      [ "$name" = category ] && { name=category:''${rest%%:*}; rest=''${rest#*:}; }
+      export HOME=$(mktemp -d)
+      mkdir -p $HOME/.config/noteditor
+      echo "(setq noteditor-disabled-plugins '($name))" > $HOME/.config/noteditor/user.el
+      ${noteditor}/bin/noteditor --batch --eval "$probe" > log 2>&1
+      got=$(sed -n 's/^BIND //p' log)
+      echo "disabled ($name): s-j C-x g -> $got"
+      [ "$got" = "$rest" ] || { cat log; exit 1; }
+      if [ "$name" = nosuchplugin ]; then
+        [ "$(grep -c "nosuchplugin, which is neither a plugin nor a category" log)" = 1 ] || { cat log; exit 1; }
+      fi
+    done
     touch $out
   '';
 
