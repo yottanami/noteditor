@@ -40,6 +40,47 @@ $ noteditor        # editor mode
 $ noteditor-wm     # window-manager mode
 #+END_SRC
 
+** Install with Home Manager (any distribution)
+#+BEGIN_SRC nix
+{ inputs, ... }:
+{
+  imports = [ inputs.noteditor.homeManagerModules.default ];
+  programs.noteditor = {
+    enable = true;
+    plugins.languages.java.enable = false;   # the same options as the NixOS module
+    apps.terminal = "xterm";
+    userConfig = ''
+      (setq noteditor-apps '((browser . "firefox")))
+    '';                                       # or userConfigFile = ./user.el;
+  };
+}
+#+END_SRC
+=userConfig= becomes =~/.config/noteditor/user.el=. With
+=apps.notifications= (the default) Home Manager also starts dunst.
+
+** The window-manager session outside NixOS
+On Ubuntu, Arch, Fedora and the like, the display manager (GDM, SDDM,
+LightDM) only looks in =/usr/share/xsessions= and can't see the Nix profile.
+After installing noteditor into your profile (with =nix profile install= or
+Home Manager), check that the profile is on your =PATH=: the Nix installer
+sets that up, but a distribution's own Nix package may not (Ubuntu's
+=nix-bin= doesn't). If =command -v noteditor= prints nothing, add this to
+=~/.profile= and log in again:
+#+BEGIN_SRC bash
+export PATH="$HOME/.nix-profile/bin:$PATH"
+#+END_SRC
+Then put the session there once:
+#+BEGIN_SRC bash
+$ sudo "$(command -v noteditor-install-session)"
+#+END_SRC
+=sudo= resets =PATH= on most distributions, hence =command -v=. The session
+file points at your profile's =noteditor-wm=, not at a store path, so it keeps
+working after upgrades. =--uninstall= removes it again. On NixOS use the
+module instead; the command refuses to run there.
+
+=tests/other-distro.sh= checks all this on Ubuntu 24.04 with single-user Nix:
+it needs only Nix on the host, and no root.
+
 ** Build locally
 #+BEGIN_SRC bash
 $ git clone https://github.com/yottanami/noteditor
