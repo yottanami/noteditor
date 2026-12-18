@@ -54,6 +54,25 @@ is never clobbered.")
   (setf (alist-get lang noteditor--language-hooks) hooks)
   (setf (alist-get lang noteditor--language-ts-langs) ts-langs))
 
+;; --- Default apps (ideas#1152) ---------------------------------------------------
+
+(defvar noteditor-apps nil
+  "Default apps, as an alist from app to a shell command, e.g.
+  (setq noteditor-apps \='((terminal . \"xterm\") (browser . \"firefox\")))
+in user.el.  The apps are browser, terminal, launcher, fileManager,
+screenshot, lock, mediaPlayer, notifications (t or nil) and shell.  An app
+not set here keeps the value the build chose (apps.json, from nix/apps.nix
+or the package's `apps').  \"\" means Emacs' own: the prompt for the
+launcher, Dired for the file manager, $SHELL (else bash) for the shell.")
+
+(defvar noteditor--app-defaults nil
+  "The apps the build chose, read from apps.json at startup.")
+
+(defun noteditor-app (app)
+  "The command for APP: user.el's `noteditor-apps' first, then the build's."
+  (let ((user (assq app noteditor-apps)))
+    (if user (cdr user) (alist-get app noteditor--app-defaults))))
+
 (defvar noteditor-after-plugins-hook nil
   "Run once every plugin of the session has loaded.")
 

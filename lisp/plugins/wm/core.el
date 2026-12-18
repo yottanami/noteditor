@@ -21,20 +21,20 @@
   "Position of the external monitor relative to the internal display.
 Possible values include '--above', '--below', '--left-of', '--right-of'.")
 
-;; Which concrete program each app-launcher keybinding starts.  Defaults come
-;; from the matching environment variable so the choice of terminal/browser/
-;; player lives in the host configuration (e.g. `environment.sessionVariables')
-;; rather than being hard-coded here.  Each value is a shell command string.
+;; Which program each app key starts comes from `noteditor-app' (ideas#1152):
+;; the build's choice (nix/apps.nix, the package's `apps', the NixOS module's
+;; programs.noteditor.apps) under user.el's `noteditor-apps'.  $TERMINAL,
+;; $BROWSER and $MUSIC_PLAYER still win over the defaults, as before.
 
-(defvar wm/terminal (or (getenv "TERMINAL") "alacritty")
-  "Shell command the terminal keybinding (s-x) launches.")
+(defun wm/app (app env)
+  "The command for APP: user.el's choice, else $ENV, else the build's."
+  (or (cdr (assq app noteditor-apps))
+      (let ((v (getenv env))) (and v (not (string-empty-p v)) v))
+      (noteditor-app app)))
 
-(defvar wm/browser (or (getenv "BROWSER") "xdg-open https://")
-  "Shell command the browser keybinding (s-b) launches.
-Left at the default it opens the freedesktop default browser via `xdg-open'.")
-
-(defvar wm/music-player (or (getenv "MUSIC_PLAYER") "xdg-open")
-  "Shell command the music-player keybinding (s-m) launches.")
+(defun wm/launch-app (app &optional env)
+  "Start APP's command; with ENV, that variable can choose it too."
+  (wm/launch (if env (wm/app app env) (noteditor-app app))))
 
 ;;; Initialization
 
@@ -79,7 +79,8 @@ Left at the default it opens the freedesktop default browser via `xdg-open'.")
   ;; Notification daemon.  Normally started by the systemd `dunst' service;
   ;; `wm/ensure-daemon' only launches a copy if none is already running, so we
   ;; never fight over the notification D-Bus name.
-  (wm/ensure-daemon "dunst")
+  (when (noteditor-app 'notifications)
+    (wm/ensure-daemon "dunst"))
   ;; Power manager: handles lid close, brightness keys and low-battery
   ;; warnings (which it routes through dunst).  Bundled with noteditor and
   ;; requires the UPower service to be enabled on the host.
@@ -258,10 +259,21 @@ Unlike a bare `start-process', this honours multi-word commands such as
                           (interactive)
                           (exwm-workspace-switch-create ,i))))
                     (number-sequence 0 9))
-          ;; Bind "s-d" to launch applications.
-          ([?\s-d] . (lambda (command)
-                       (interactive (list (read-shell-command "$ ")))
-                       (start-process-shell-command command nil command)))
+          ;; Bind "s-d" to the launcher; by default Emacs' own prompt.
+          ([?\s-d] . (lambda ()
+                       (interactive)
+                       (let ((launcher (noteditor-app 'launcher)))
+                         (if (and launcher (not (string-empty-p launcher)))
+                             (wm/launch launcher)
+                           (let ((command (read-shell-command "$ ")))
+                             (start-process-shell-command command nil command))))))
+          ;; Bind "s-e" to the file manager; by default Dired on ~.
+          ([?\s-e] . (lambda ()
+                       (interactive)
+                       (let ((fm (noteditor-app 'fileManager)))
+                         (if (and fm (not (string-empty-p fm)))
+                             (wm/launch fm)
+                           (dired "~")))))
           ;; Bind "s-l" to "screen lock" (display-manager session locker).
           ;; `dm-tool' is intentionally NOT in this package's own Nix
           ;; closure (nix/package.nix's runtimeTools): it only does
@@ -271,23 +283,23 @@ Unlike a bare `start-process', this honours multi-word commands such as
           ;; LightDM this binding is a no-op rather than a broken path.
           ([?\s-l] . (lambda ()
                        (interactive)
-                       (wm/launch "dm-tool lock")))
+                       (wm/launch-app 'lock)))
           ;; bind "s-s" to "screenshot".
           ([?\s-s] . (lambda ()
                        (interactive)
-                       (wm/launch "flameshot gui")))
+                       (wm/launch-app 'screenshot)))
           ;; Bind "s-m" to the configured music player.
           ([?\s-m] . (lambda ()
                        (interactive)
-                       (wm/launch wm/music-player)))
+                       (wm/launch-app 'mediaPlayer "MUSIC_PLAYER")))
           ;; Bind "s-b" to the configured web browser.
           ([?\s-b] . (lambda ()
                        (interactive)
-                       (wm/launch wm/browser)))
+                       (wm/launch-app 'browser "BROWSER")))
           ;; Bind "s-x" to the configured terminal.
           ([?\s-x] . (lambda ()
                        (interactive)
-                       (wm/launch wm/terminal)))
+                       (wm/launch-app 'terminal "TERMINAL")))
           ;; Bind "s-t" to "tab-bar-mode".
           ([?\s-t] . tab-bar-mode)
           ;; Media keys.  EXWM grabs these on the root window so they work

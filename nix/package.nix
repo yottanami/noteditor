@@ -17,6 +17,10 @@
   # See nix/choices.nix.  A plugin left out isn't in the closure at all.
   plugins ? { },
 
+  # Default apps, by name (ideas#1152), e.g. { browser = lib.getExe firefox; }.
+  # See nix/apps.nix for the names and defaults.
+  apps ? { },
+
   # Extra runtime tools the user can append, e.g. a browser or media player
   # that is unfree or not in nixpkgs (brave, plexamp).
   # Kept out of the default closure so the package stays free.
@@ -31,6 +35,23 @@ let
     choices = plugins;
   };
   enabledPlugins = lib.filter (p: p.enabled) resolved;
+
+  # The apps: nix/apps.nix's defaults under the given ones.  An unknown name
+  # is an error listing the known ones (ideas#1152 c7).
+  appSpecs = import ./apps.nix;
+  appValues =
+    lib.mapAttrs (
+      name: v:
+      if appSpecs ? ${name} then
+        v
+      else
+        throw "noteditor: apps names `${name}'; the apps are ${lib.concatStringsSep ", " (lib.attrNames appSpecs)}"
+    ) apps
+    // { };
+  appsResolved = builtins.deepSeq appValues (
+    lib.mapAttrs (name: spec: appValues.${name} or spec.default) appSpecs
+  );
+  appsJSON = builtins.toJSON appsResolved;
 
   # An Emacs with the enabled plugins' packages only.
   noteditorEmacs = pkgs.callPackage ./emacs.nix { plugins = enabledPlugins; };
@@ -82,8 +103,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [ makeWrapper ];
 
-  inherit pluginsJSON;
-  passAsFile = [ "pluginsJSON" ];
+  inherit pluginsJSON appsJSON;
+  passAsFile = [
+    "pluginsJSON"
+    "appsJSON"
+  ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -100,6 +124,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     # The plugin manifest, for Emacs (lisp/noteditor-config.el) to read.
     cp "$pluginsJSONPath" "$home/plugins.json"
+    # The default apps, for Emacs too (ideas#1152).
+    cp "$appsJSONPath" "$home/apps.json"
 
     # -q skips the user's personal init; site files are kept because the
     # Nix Emacs relies on them to activate its packages and set native-comp
@@ -111,6 +137,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_NIX true \
       --set NOTEDITOR_WM false \
       --set NOTEDITOR_PLUGINS "$home/plugins.json" \
+      --set NOTEDITOR_APPS "$home/apps.json" \
       ${envFlags} \
       ${pathFlag} \
       --add-flags "$commonFlags"
@@ -121,6 +148,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_WM true \
       --set-default XDG_CURRENT_DESKTOP noteditor \
       --set NOTEDITOR_PLUGINS "$home/plugins.json" \
+      --set NOTEDITOR_APPS "$home/apps.json" \
       ${envFlags} \
       ${pathFlag} \
       --add-flags "$commonFlags"
@@ -148,6 +176,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru = {
     providedSessions = [ "noteditor" ];
     inherit runtimeTools enabledPlugins;
+    apps = appsResolved;
     manifest = resolved;
     emacs = noteditorEmacs;
   };

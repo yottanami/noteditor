@@ -37,6 +37,14 @@
 ;; ---------------------------------------------------------------------------
 
 ;; ---------------------------------------------------------------------------
+;; Default apps.  What s-x, s-b, s-d, s-e, s-s, s-l and s-m start, the shell,
+;; and whether dunst starts.  Any app not set keeps the build's choice
+;; (nix/apps.nix).  "" means Emacs' own (the prompt, Dired, $SHELL).
+;;
+;; (setq noteditor-apps '((terminal . "xterm") (browser . "firefox")))
+;; ---------------------------------------------------------------------------
+
+;; ---------------------------------------------------------------------------
 ;; Projects.  Where projectile looks for projects (empty by default).
 ;;
 ;; (setq projectile-project-search-path '("~/projects/"))
