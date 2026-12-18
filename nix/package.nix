@@ -1,11 +1,18 @@
 # The noteditor package: the elisp tree plus `noteditor` (editor) and
 # `noteditor-wm` (window manager) launchers, with every runtime tool wired
 # in via the wrapper's PATH.  No absolute paths, no runtime downloads.
+#
+# This file is the one that goes into nixpkgs as
+# pkgs/by-name/no/noteditor/package.nix (ideas#1144), with the files it
+# imports next to it: plugins.nix, choices.nix, apps.nix and emacs.nix.  It
+# takes only nixpkgs' own arguments; the flake overrides `src' with the
+# working tree.
 {
   lib,
-  pkgs,
   stdenvNoCC,
   makeWrapper,
+  fetchFromGitHub,
+  callPackage,
 
   # The plugin manifest: the Emacs packages, the runtime tools and the
   # launchers' environment come from it (ideas#1150), as does plugins.json,
@@ -26,7 +33,6 @@
   # Kept out of the default closure so the package stays free.
   extraRuntimeInputs ? [ ],
 
-  version ? "0.2.4",
 }:
 
 let
@@ -60,7 +66,26 @@ let
   };
 
   # An Emacs with the enabled plugins' packages only.
-  noteditorEmacs = pkgs.callPackage ./emacs.nix { plugins = enabledPlugins; };
+  noteditorEmacs = callPackage ./emacs.nix { plugins = enabledPlugins; };
+
+  # A nixpkgs package by attribute name (a dotted name is an attribute path),
+  # through callPackage, since the package takes no `pkgs'.  A name nixpkgs
+  # doesn't have stops evaluation with it.
+  pkg =
+    name:
+    let
+      path = lib.splitString "." name;
+      top = lib.head path;
+    in
+    lib.attrByPath path
+      (throw "noteditor: plugin manifest names tool `${name}', which nixpkgs doesn't have")
+      (
+        callPackage (lib.setFunctionArgs (args: lib.optionalAttrs (args ? ${top}) { ${top} = args.${top}; })
+          {
+            ${top} = true;
+          }
+        ) { }
+      );
 
   # A manifest tool to its package: a nixpkgs attribute name (a dotted name is
   # an attribute path), or { withPackages = "python3"; packages = [ ... ]; }
@@ -68,11 +93,9 @@ let
   tool =
     spec:
     if builtins.isAttrs spec then
-      pkgs.${spec.withPackages}.withPackages (ps: map (m: ps.${m}) spec.packages)
+      (pkg spec.withPackages).withPackages (ps: map (m: ps.${m}) spec.packages)
     else
-      lib.attrByPath (lib.splitString "." spec)
-        (throw "noteditor: plugin manifest names tool `${spec}', which nixpkgs doesn't have")
-        pkgs;
+      pkg spec;
 
   runtimeTools =
     map tool (lib.unique (lib.concatMap (p: p.tools) enabledPlugins)) ++ extraRuntimeInputs;
@@ -103,9 +126,16 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "noteditor";
-  inherit version;
+  version = "0.3.0";
 
-  src = lib.cleanSource ../.;
+  # The release tag.  Its hash is filled in when v0.3.0 is tagged (ideas#1147);
+  # until then the flake builds the working tree instead (flake.nix sets src).
+  src = fetchFromGitHub {
+    owner = "yottanami";
+    repo = "noteditor";
+    tag = "v${finalAttrs.version}";
+    hash = lib.fakeHash;
+  };
 
   nativeBuildInputs = [ makeWrapper ];
 
@@ -198,10 +228,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Plus;
     platforms = lib.platforms.linux;
     mainProgram = "noteditor";
-    # Not using lib.maintainers.<name> here since this package isn't (and
-    # per the project's own nixpkgs-upstream feasibility review, currently
-    # isn't planned to be) submitted to nixpkgs, so there's no entry in
-    # nixpkgs' maintainer-list.nix to reference.
+    # Inline until nixpkgs' maintainer-list.nix has the entry; then
+    # lib.maintainers.yottanami.
     maintainers = [
       {
         name = "Behnam Khanbeigi";
