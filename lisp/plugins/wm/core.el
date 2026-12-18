@@ -227,13 +227,22 @@ Unlike a bare `start-process', this honours multi-word commands such as
       (start-process-shell-command command nil command)
     (message "wm: no application configured for this keybinding")))
 
+(defun wm/quit ()
+  "Close the prompt that's open, as C-g there does, or quit as usual.
+`keyboard-quit' from a global EXWM key leaves a minibuffer prompt open
+(s-w, s-d), so s-g aborts it instead (ideas#1176)."
+  (interactive)
+  (if (active-minibuffer-window)
+      (abort-minibuffers)
+    (keyboard-quit)))
+
 (defun wm/setup-global-keybindings ()
   "Set up global keybindings for EXWM."
   (setq exwm-input-global-keys
         `(
           ;; Bind "s-r" to exit char-mode and fullscreen mode.
           ([?\s-r] . exwm-reset)
-          ([?\s-g] . keyboard-quit)
+          ([?\s-g] . wm/quit)
           ;; Switch to other window
           ([?\s-o] . other-window)
           ;; Bind "s-w" to switch workspace interactively.
