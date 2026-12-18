@@ -173,7 +173,7 @@ in
   (plugin {
     name = "java";
     category = "languages";
-    description = "Java: jdtls and debugging, on JDK 21";
+    description = "Java: jdtls and debugging, on JDK 21 (jdtls itself runs on JDK 25)";
     emacsPackages = [ "lsp-java" ];
     tools = [
       "jdt-language-server"
@@ -187,6 +187,13 @@ in
       JAVA_HOME = {
         tool = "jdk21";
       };
+      # jdtls needs a newer Java than the projects' JDK 21: since 1.64 its
+      # bundles require Java 25 (ideas#1175).  It's the JDK nixpkgs' jdtls
+      # depends on anyway.
+      NOTEDITOR_JDTLS_JAVA = {
+        tool = "jdk25";
+        path = "bin/java";
+      };
     };
   })
   (plugin {
@@ -196,7 +203,9 @@ in
     emacsPackages = [ "typescript-mode" ];
     tools = [
       "typescript-language-server"
-      "typescript"
+      # TypeScript 5, not nixpkgs' `typescript' (7.0, the native compiler):
+      # 7 has no tsserver, which typescript-language-server runs (ideas#1175).
+      "typescript_5"
       "nodejs"
     ];
   })
@@ -206,6 +215,8 @@ in
     description = "JavaScript: typescript-language-server";
     tools = [
       "typescript-language-server"
+      # Its tsserver, as for the typescript plugin (ideas#1175).
+      "typescript_5"
       "nodejs"
     ];
   })
