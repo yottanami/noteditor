@@ -26,6 +26,9 @@
 ;; through plain `use-package' with `:ensure nil' -- no network access,
 ;; no package manager bootstrap, no writes to the store.
 
+(defvar package-alist)
+(declare-function package-activate "package" (package &optional force))
+
 (defun pkg/initialize (&optional packages)
   "Initialize the package layer.
 Packages are preinstalled by Nix.  Activate the autoloads of PACKAGES (names,
