@@ -58,6 +58,9 @@ Possible values include '--above', '--below', '--left-of', '--right-of'.")
   (setq exwm-workspace-show-all-buffers t)
   ;; Set global keybindings (populates `exwm-input-global-keys' before start).
   (wm/setup-global-keybindings)
+  ;; The s-w prompt's keymap ends in a catch-all `undefined', so the global
+  ;; s-g never reaches it: close it the way its own C-g does (ideas#1176).
+  (keymap-set exwm-workspace-switch-map "s-g" #'wm/abort-prompt)
   ;; Set up screen change hook
   (add-hook 'exwm-randr-screen-change-hook #'wm/update-displays)
   ;; Enable RandR support
@@ -227,13 +230,30 @@ Unlike a bare `start-process', this honours multi-word commands such as
       (start-process-shell-command command nil command)
     (message "wm: no application configured for this keybinding")))
 
+(defun wm/abort-prompt ()
+  "Close the open prompt and go back where it was opened from.
+Like C-g there, without leaving \"Quit\" in the echo area."
+  (interactive)
+  (run-at-time 0 nil #'message nil)
+  (abort-minibuffers))
+
+(defun wm/quit ()
+  "Close the prompt that's open, or quit as usual.
+`keyboard-quit' from a global EXWM key leaves a minibuffer prompt open
+(s-d), so s-g closes it instead (ideas#1176).  The s-w prompt has its own
+s-g, in `exwm-workspace-switch-map'."
+  (interactive)
+  (if (active-minibuffer-window)
+      (wm/abort-prompt)
+    (keyboard-quit)))
+
 (defun wm/setup-global-keybindings ()
   "Set up global keybindings for EXWM."
   (setq exwm-input-global-keys
         `(
           ;; Bind "s-r" to exit char-mode and fullscreen mode.
           ([?\s-r] . exwm-reset)
-          ([?\s-g] . keyboard-quit)
+          ([?\s-g] . wm/quit)
           ;; Switch to other window
           ([?\s-o] . other-window)
           ;; Bind "s-w" to switch workspace interactively.
