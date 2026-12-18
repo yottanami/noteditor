@@ -19,6 +19,20 @@
 (require 'lib/pkg/core)
 (require 'core/utils)
 
+;; With a language server up, company's popup is open by the time TAB is
+;; pressed after a snippet key (idle delay 0), so its TAB has to expand the
+;; snippet too, or `def' + TAB never expands (ideas#1174).
+(defun ide/company-tab ()
+  "TAB in the completion popup: expand a snippet keyed at point, else complete."
+  (interactive)
+  (if (and (bound-and-true-p yas-minor-mode)
+           (fboundp 'yas-maybe-expand-abbrev-key-filter)
+           (yas-maybe-expand-abbrev-key-filter t))
+      (progn
+        (company-abort)
+        (yas-expand))
+    (company-complete-common-or-cycle)))
+
 (defun ide/initialize ()
   "Initialize Noteditor's IDE plugin."
   ;; LSP and tree-sitter for the languages: once every plugin has loaded, so
@@ -112,8 +126,8 @@
     :bind (:map company-active-map
                 ("M-n" . company-select-next)
                 ("M-p" . company-select-previous)
-                ("TAB" . company-complete-common-or-cycle)
-		("<tab>" . company-complete-common-or-cycle)
+                ("TAB" . ide/company-tab)
+		("<tab>" . ide/company-tab)
                 ("M-d" . company-show-doc-buffer))
     :config
     (progn

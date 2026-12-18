@@ -530,20 +530,19 @@ in
 
   # Global modes a plugin turns on in `:config' are on after startup
   # (ideas#1174): pkg/use defers, so each needs something that loads it.
-  # which-key, company and yasnippet at startup (with a snippet collection:
-  # def expands in Python), company-box with company, dap-mode with lsp-mode
-  # (which loads when a language server starts).
-  startup-modes =
-    let
-      probe = ''(progn (princ (format "MODES which-key=%s company=%s company-box=%s yas=%s\n" (bound-and-true-p which-key-mode) (bound-and-true-p global-company-mode) (and (boundp (quote company-mode-hook)) (memq (quote company-box-mode) company-mode-hook) t) (bound-and-true-p yas-global-mode))) (find-file (make-temp-file "snip" nil ".py")) (insert "def") (when (fboundp (quote yas-expand)) (yas-expand)) (princ (format "SNIPPET %s\n" (if (string-prefix-p "def " (buffer-string)) "expanded" (format "%S" (buffer-string))))) (require (quote lsp-mode)) (princ (format "LSP dap-mode=%s dap-auto=%s\n" (featurep (quote dap-mode)) (bound-and-true-p dap-auto-configure-mode))))'';
-    in
-    runCommand "noteditor-startup-modes" { nativeBuildInputs = [ pkgs.procps ]; } ''
-      export HOME=$(mktemp -d) XDG_CONFIG_HOME=
-      ${noteditor}/bin/noteditor --batch --eval '${probe}' > log 2>&1 || { cat log; exit 1; }
-      grep -E '^(MODES|SNIPPET|LSP)' log
-      grep -qx 'MODES which-key=t company=t company-box=t yas=t' log || { echo "a global mode is off after startup"; exit 1; }
-      grep -qx 'SNIPPET expanded' log || { echo "def didn't expand in a Python buffer"; exit 1; }
-      grep -qx 'LSP dap-mode=t dap-auto=t' log || { echo "dap-mode didn't come with lsp-mode"; exit 1; }
-      touch $out
-    '';
+  # which-key, company and yasnippet at startup, company-box with company,
+  # dap-mode with lsp-mode (which loads when a language server starts).  With
+  # company's popup open, TAB after `def' expands the snippet and TAB after
+  # anything else still completes (qa on PR 26).  nix/startup-modes.el probes.
+  startup-modes = runCommand "noteditor-startup-modes" { nativeBuildInputs = [ pkgs.procps ]; } ''
+    export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+    ${noteditor}/bin/noteditor --batch -l ${./startup-modes.el} > log 2>&1 || { cat log; exit 1; }
+    grep -E '^(MODES|TAB|LSP)' log
+    want() { grep -qxF "$1" log || { echo "want: $1"; exit 1; }; }
+    want 'MODES which-key=t company=t company-box=t yas=t'
+    want 'TAB def popup=t -> def methodname(self, arg):'
+    want 'TAB defi popup=t -> define_x'
+    want 'LSP dap-mode=t dap-auto=t'
+    touch $out
+  '';
 }
