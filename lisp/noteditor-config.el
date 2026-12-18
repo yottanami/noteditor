@@ -100,7 +100,8 @@ editor category is the editor, project, git, ide and ai plugins).  Core can't
 be turned off.")
 
 (defvar noteditor-enabled-plugins nil
-  "Plugins to load that the build left out, named as in `noteditor-disabled-plugins'.
+  "Plugins to load that the build left out.
+Named as in `noteditor-disabled-plugins'.
 Only says that they need a rebuild with them enabled.")
 
 (defun noteditor--expand (names plugins what)
