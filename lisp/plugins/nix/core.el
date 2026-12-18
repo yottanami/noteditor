@@ -17,13 +17,16 @@
 ;; nix-mode for .nix files, with the nixd language server.
 ;;; Code:
 (require 'lib/pkg/core)
+(require 'core/utils)
 
 (defun nix/initialize ()
   "Initialize Noteditor's nix plugin."
   (pkg/use nix-mode
     :mode "\\.nix\\'")
-  ;; Add nix-mode to the lsp-mode hook
-  (add-hook 'nix-mode-hook #'lsp)
+  ;; A language like the others (ideas#1160): the ide plugin starts LSP on
+  ;; this hook when `nix' is in `noteditor-devel-languages'.  No tree-sitter
+  ;; grammar: there's no nix-ts-mode, so nix-mode stays.
+  (noteditor-register-language 'nix '(nix-mode-hook) nil)
   (with-eval-after-load 'lsp-mode
     (add-to-list 'lsp-language-id-configuration '(nix-mode . "nix"))
     (lsp-register-client

@@ -184,9 +184,10 @@ setup. An Emacs package two plugins share stays in the build while either is
 on, so its own commands can still exist with one of them off.
 
 Within the language plugins that are on, =noteditor-devel-languages= in
-=user.el= picks which get LSP and tree-sitter:
+=user.el= picks which get LSP and tree-sitter. It holds =c-cpp=, =python=,
+=ruby=, =java=, =typescript=, =javascript= and =nix=, all of them by default:
 #+BEGIN_SRC emacs-lisp
-(setq noteditor-devel-languages '(python ruby typescript))
+(setq noteditor-devel-languages '(python ruby typescript nix))
 #+END_SRC
 
 *** Adding tools

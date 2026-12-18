@@ -360,4 +360,29 @@ in
     done
     touch $out
   '';
+
+  # Which languages get LSP follows noteditor-devel-languages, nix included
+  # (ideas#1160): by default nix-mode gets lsp-deferred; with '(python) it
+  # gets none and Python keeps its own; with the nix plugin off, a nix left
+  # in the list is no error.
+  languages =
+    let
+      probe = ''(princ (format "PROBE nix=%s plain=%s python=%s\n" (and (boundp (quote nix-mode-hook)) (memq (quote lsp-deferred) nix-mode-hook) t) (and (boundp (quote nix-mode-hook)) (memq (quote lsp) nix-mode-hook) t) (and (boundp (quote python-mode-hook)) (memq (quote lsp-deferred) python-mode-hook) t)))'';
+    in
+    runCommand "noteditor-languages" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export XDG_CONFIG_HOME=
+      t() {   # t <label> <user.el or -> <want>
+        export HOME=$(mktemp -d)
+        if [ "$2" != - ]; then mkdir -p $HOME/.config/noteditor; echo "$2" > $HOME/.config/noteditor/user.el; fi
+        ${noteditor}/bin/noteditor --batch --eval '${probe}' > log 2>&1 || { cat log; exit 1; }
+        got=$(sed -n 's/^PROBE //p' log)
+        echo "$1: $got"
+        [ "$got" = "$3" ] || { cat log; exit 1; }
+        if grep -n 'Error\|error:' log; then exit 1; fi
+      }
+      t "default" - "nix=t plain=nil python=t"
+      t "only python" "(setq noteditor-devel-languages '(python))" "nix=nil plain=nil python=t"
+      t "nix plugin off, nix listed" "(setq noteditor-disabled-plugins '(nix) noteditor-devel-languages '(python nix))" "nix=nil plain=nil python=t"
+      touch $out
+    '';
 }

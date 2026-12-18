@@ -36,9 +36,10 @@
 ;; in `noteditor-devel-languages' once every plugin has loaded.
 
 (defvar noteditor-devel-languages
-  '(c-cpp python ruby java typescript javascript)
+  '(c-cpp python ruby java typescript javascript nix)
   "Languages noteditor auto-enables IDE features (LSP + tree-sitter) for.
-Valid symbols: c-cpp python ruby java typescript javascript.
+Valid symbols: c-cpp python ruby java typescript javascript nix.
+A language whose plugin is off is ignored here.
 Override in ~/.config/noteditor/user.el, e.g. to Python and Ruby only.
 The user file loads first and this is a `defvar', so a value the user set
 is never clobbered.")

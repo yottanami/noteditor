@@ -20,10 +20,10 @@
 
 ;; ---------------------------------------------------------------------------
 ;; Developer languages.  Enable/disable full IDE support (LSP + tree-sitter
-;; highlighting + debugging) per language.  Default: all six on.
-;; Valid symbols: c-cpp python ruby java typescript javascript
+;; highlighting + debugging) per language.  Default: all seven on.
+;; Valid symbols: c-cpp python ruby java typescript javascript nix
 ;;
-;; (setq noteditor-devel-languages '(python ruby typescript))
+;; (setq noteditor-devel-languages '(python ruby typescript nix))
 ;; ---------------------------------------------------------------------------
 
 ;; ---------------------------------------------------------------------------
