@@ -528,6 +528,24 @@ in
         ''
     );
 
+  # Global modes a plugin turns on in `:config' are on after startup
+  # (ideas#1174): pkg/use defers, so each needs something that loads it.
+  # which-key, company and yasnippet at startup, company-box with company,
+  # dap-mode with lsp-mode (which loads when a language server starts).  With
+  # company's popup open, TAB after `def' expands the snippet and TAB after
+  # anything else still completes (qa on PR 26).  nix/startup-modes.el probes.
+  startup-modes = runCommand "noteditor-startup-modes" { nativeBuildInputs = [ pkgs.procps ]; } ''
+    export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+    ${noteditor}/bin/noteditor --batch -l ${./startup-modes.el} > log 2>&1 || { cat log; exit 1; }
+    grep -E '^(MODES|TAB|LSP)' log
+    want() { grep -qxF "$1" log || { echo "want: $1"; exit 1; }; }
+    want 'MODES which-key=t company=t company-box=t yas=t'
+    want 'TAB def popup=t -> def methodname(self, arg):'
+    want 'TAB defi popup=t -> define_x'
+    want 'LSP dap-mode=t dap-auto=t'
+    touch $out
+  '';
+
   # The TypeScript and Java servers can start (ideas#1175): tsserver (from
   # TypeScript 5; 7 has none) and the jdtls launcher are on the launcher's
   # PATH, jdtls gets a Java it accepts (25), and its configuration and

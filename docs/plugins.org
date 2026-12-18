@@ -52,7 +52,7 @@ IDE: LSP, debugging, linting, completion, snippets and tree-sitter for the langu
 - Category: =editor=
 - On by default: yes
 - Loads in: editor only
-- Emacs packages: =lsp-mode=, =lsp-ui=, =helm-lsp=, =lsp-treemacs=, =dap-mode=, =hydra=, =flycheck=, =treesit-auto=, =treesit-grammars.with-all-grammars=, =company=, =company-box=, =yasnippet=, =rainbow-delimiters=, =edbi=
+- Emacs packages: =lsp-mode=, =lsp-ui=, =helm-lsp=, =lsp-treemacs=, =dap-mode=, =hydra=, =flycheck=, =treesit-auto=, =treesit-grammars.with-all-grammars=, =company=, =company-box=, =yasnippet=, =yasnippet-snippets=, =rainbow-delimiters=, =edbi=
 - Tools on the launchers' =PATH=: none
 - Elisp: =lisp/plugins/ide/core.el=
 
