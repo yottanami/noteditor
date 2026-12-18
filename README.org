@@ -96,24 +96,30 @@ noteditor.override {
 | =s-t= |  tab-bar-mode  |
 
 ** Plugins
-*** wm
-  Window manager based on EXWM. Automatically reconfigures displays on
-  monitor connect/disconnect. Some docks never send a hot-plug event when
-  only the monitor cable (not the dock-laptop link) is unplugged/replugged,
-  which leaves an external output "connected" but with no signal; press
-  =s-<f5>= to force a re-detection cycle without touching the cable.
-*** editor
-  General-purpose text editing: UI, navigation, search and window management.
-*** devel
-  The IDE plugin: project management, language support, LSP, debugging,
-  version control, completion and AI assistants. See [[*IDE features]] below.
-*** theme
-  Fonts, colors and more
-*** org
-  org-mode, org-roam and other related modes
+Every plugin is listed once, in =nix/plugins.nix=: its category, its Emacs
+packages, the tools it puts on the launchers' =PATH= and the elisp it loads
+(=lisp/plugins/<name>/core.el=). Nix builds Emacs and the launchers from that
+list, and the package writes it out as =plugins.json= for Emacs to read, so the
+two never drift apart. =nix flake check= checks the list against the tree.
+
+| Category        | Plugins                                                        |
+|-----------------+----------------------------------------------------------------|
+| core            | =core= (always on)                                             |
+| editor          | =editor=, =project=, =git=, =ide=, =ai=                        |
+| web development | =web=                                                          |
+| languages       | =c-cpp=, =python=, =ruby=, =java=, =typescript=, =javascript=, =nix= |
+| org             | =org=                                                          |
+| window manager  | =wm=                                                           |
+| theme           | =theme=                                                        |
+
+The =wm= plugin is EXWM. It reconfigures displays automatically on monitor
+connect/disconnect. Some docks never send a hot-plug event when only the
+monitor cable (not the dock-laptop link) is unplugged/replugged, which leaves
+an external output "connected" but with no signal; press =s-<f5>= to force a
+re-detection cycle without touching the cable.
 
 ** IDE features
-The =devel= plugin turns noteditor into a multi-language IDE. Highlighting and
+The =ide= plugin and the language plugins turn noteditor into a multi-language IDE. Highlighting and
 language features are enabled automatically based on the file type — just open
 a file and its language server and tree-sitter mode start on their own.
 
