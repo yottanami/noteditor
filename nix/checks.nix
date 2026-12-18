@@ -535,7 +535,7 @@ in
   # (which loads when a language server starts).
   startup-modes =
     let
-      probe = ''(progn (princ (format "MODES which-key=%s company=%s company-box=%s yas=%s\n" (bound-and-true-p which-key-mode) (bound-and-true-p global-company-mode) (and (boundp (quote company-mode-hook)) (memq (quote company-box-mode) company-mode-hook) t) (bound-and-true-p yas-global-mode))) (find-file (make-temp-file "snip" nil ".py")) (insert "def") (yas-expand) (princ (format "SNIPPET %s\n" (if (string-prefix-p "def " (buffer-string)) "expanded" (format "%S" (buffer-string))))) (require (quote lsp-mode)) (princ (format "LSP dap-mode=%s dap-auto=%s\n" (featurep (quote dap-mode)) (bound-and-true-p dap-auto-configure-mode))))'';
+      probe = ''(progn (princ (format "MODES which-key=%s company=%s company-box=%s yas=%s\n" (bound-and-true-p which-key-mode) (bound-and-true-p global-company-mode) (and (boundp (quote company-mode-hook)) (memq (quote company-box-mode) company-mode-hook) t) (bound-and-true-p yas-global-mode))) (find-file (make-temp-file "snip" nil ".py")) (insert "def") (when (fboundp (quote yas-expand)) (yas-expand)) (princ (format "SNIPPET %s\n" (if (string-prefix-p "def " (buffer-string)) "expanded" (format "%S" (buffer-string))))) (require (quote lsp-mode)) (princ (format "LSP dap-mode=%s dap-auto=%s\n" (featurep (quote dap-mode)) (bound-and-true-p dap-auto-configure-mode))))'';
     in
     runCommand "noteditor-startup-modes" { nativeBuildInputs = [ pkgs.procps ]; } ''
       export HOME=$(mktemp -d) XDG_CONFIG_HOME=
