@@ -42,10 +42,10 @@ let
   # `emacsWithPackages' wrapper puts on `treesit-extra-load-path').
   resolve =
     epkgs: name:
-    extraEmacsPackages.${name}
-      or (lib.attrByPath (lib.splitString "." name) (throw
-        "noteditor: plugin manifest names Emacs package `${name}', which emacsPackages doesn't have"
-      ) epkgs);
+    extraEmacsPackages.${name} or (lib.attrByPath (lib.splitString "." name)
+      (throw "noteditor: plugin manifest names Emacs package `${name}', which emacsPackages doesn't have")
+      epkgs
+    );
 
   names = lib.unique (lib.concatMap (p: p.emacsPackages) plugins);
 in

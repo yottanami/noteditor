@@ -29,12 +29,11 @@ let
     if builtins.isAttrs spec then
       pkgs.${spec.withPackages}.withPackages (ps: map (m: ps.${m}) spec.packages)
     else
-      lib.attrByPath (lib.splitString "." spec) (throw
-        "noteditor: plugin manifest names tool `${spec}', which nixpkgs doesn't have"
-      ) pkgs;
+      lib.attrByPath (lib.splitString "." spec)
+        (throw "noteditor: plugin manifest names tool `${spec}', which nixpkgs doesn't have")
+        pkgs;
 
-  runtimeTools =
-    map tool (lib.unique (lib.concatMap (p: p.tools) plugins)) ++ extraRuntimeInputs;
+  runtimeTools = map tool (lib.unique (lib.concatMap (p: p.tools) plugins)) ++ extraRuntimeInputs;
 
   binPath = lib.makeBinPath runtimeTools;
 
@@ -43,7 +42,10 @@ let
     lib.concatMap (
       p:
       lib.mapAttrsToList (
-        name: v: " --set ${name} ${lib.escapeShellArg ("${tool v.tool}" + lib.optionalString (v ? path) "/${v.path}")}"
+        name: v:
+        " --set ${name} ${
+           lib.escapeShellArg ("${tool v.tool}" + lib.optionalString (v ? path) "/${v.path}")
+         }"
       ) p.env
     ) plugins
   );

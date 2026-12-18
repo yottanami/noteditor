@@ -19,7 +19,9 @@
 }:
 
 let
-  core = lib.findFirst (p: p.category == "core") (throw "noteditor: the manifest has no core plugin") plugins;
+  core = lib.findFirst (
+    p: p.category == "core"
+  ) (throw "noteditor: the manifest has no core plugin") plugins;
 
   # An Emacs with only core's and this plugin's packages.
   emacsFor =
@@ -62,8 +64,8 @@ in
 # Depending on the package and its Emacs means every manifest Emacs package
 # and tool resolved: an unknown name stops evaluation with that name.
 runCommand "noteditor-manifest-check" { } ''
-    set -euo pipefail
-    : "${noteditor} ${noteditorEmacs}"
-    ${lib.concatMapStrings checkOne plugins}
-    touch $out
-  ''
+  set -euo pipefail
+  : "${noteditor} ${noteditorEmacs}"
+  ${lib.concatMapStrings checkOne plugins}
+  touch $out
+''
