@@ -39,9 +39,9 @@
   '(c-cpp python ruby java typescript javascript)
   "Languages noteditor auto-enables IDE features (LSP + tree-sitter) for.
 Valid symbols: c-cpp python ruby java typescript javascript.
-Override in ~/.config/noteditor/user.el, e.g. (setq noteditor-devel-languages
-'(python ruby)).  The user file loads first and this is a `defvar', so a value
-the user set is never clobbered.")
+Override in ~/.config/noteditor/user.el, e.g. to Python and Ruby only.
+The user file loads first and this is a `defvar', so a value the user set
+is never clobbered.")
 
 (defvar noteditor--language-hooks nil
   "Major-mode hooks that should auto-start LSP, keyed by language symbol.")

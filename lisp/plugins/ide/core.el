@@ -129,7 +129,8 @@
   (pkg/use yasnippet))
 
 (defun ide/enable-languages ()
-  "LSP and tree-sitter for every registered language in `noteditor-devel-languages'.
+  "LSP and tree-sitter for the registered languages.
+Only those in `noteditor-devel-languages'.
 Both classic and `*-ts-mode' hooks get `lsp-deferred', so LSP starts whether
 or not tree-sitter remapping succeeded."
   (dolist (lang noteditor-devel-languages)

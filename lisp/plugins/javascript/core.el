@@ -19,6 +19,8 @@
 (require 'lib/pkg/core)
 (require 'core/utils)
 
+(defvar js-indent-level)
+
 (defun javascript/initialize ()
   "Initialize Noteditor's javascript plugin."
   (noteditor-register-language 'javascript

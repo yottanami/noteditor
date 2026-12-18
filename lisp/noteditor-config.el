@@ -67,7 +67,8 @@ A starting point ships as share/noteditor/user.el.example."
 ;; of its own (ideas#1150).
 
 (defun noteditor-plugins-file ()
-  "The plugin manifest the build wrote: $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
+  "The plugin manifest the build wrote.
+$NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
   (or (getenv "NOTEDITOR_PLUGINS")
       (and noteditor-home (expand-file-name "plugins.json" noteditor-home))))
 
