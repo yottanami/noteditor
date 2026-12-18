@@ -109,14 +109,14 @@ Ruby: LSP through ruby-lsp when the project has it.
 - Elisp: =lisp/plugins/ruby/core.el=
 
 *** java
-Java: jdtls and debugging, on JDK 21.
+Java: jdtls and debugging, on JDK 21 (jdtls itself runs on JDK 25).
 
 - Category: =languages=
 - On by default: yes
 - Loads in: editor only
 - Emacs packages: =lsp-java=
 - Tools on the launchers' =PATH=: =jdt-language-server=, =jdk21=
-- Environment: =JAVA_HOME=, =NOTEDITOR_JDTLS_HOME=
+- Environment: =JAVA_HOME=, =NOTEDITOR_JDTLS_HOME=, =NOTEDITOR_JDTLS_JAVA=
 - Elisp: =lisp/plugins/java/core.el=
 
 *** typescript
@@ -126,7 +126,7 @@ TypeScript: typescript-language-server and tsc.
 - On by default: yes
 - Loads in: editor only
 - Emacs packages: =typescript-mode=
-- Tools on the launchers' =PATH=: =typescript-language-server=, =typescript=, =nodejs=
+- Tools on the launchers' =PATH=: =typescript-language-server=, =typescript_5=, =nodejs=
 - Elisp: =lisp/plugins/typescript/core.el=
 
 *** javascript
@@ -136,7 +136,7 @@ JavaScript: typescript-language-server.
 - On by default: yes
 - Loads in: editor only
 - Emacs packages: none
-- Tools on the launchers' =PATH=: =typescript-language-server=, =nodejs=
+- Tools on the launchers' =PATH=: =typescript-language-server=, =typescript_5=, =nodejs=
 - Elisp: =lisp/plugins/javascript/core.el=
 
 *** nix
