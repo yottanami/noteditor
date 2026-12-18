@@ -46,7 +46,16 @@
   "Initialize the Noteditor basics plugin."
 
   (ido-mode 1)                        ;; Better open file completion also for projectile
-  (display-line-numbers-mode 1)
+  ;; Line numbers in every file and text buffer, not terminals, EXWM windows
+  ;; or special buffers (ideas#1176): on through the hooks, and in the
+  ;; buffers already open (*scratch*).  Turning the mode on once only ever
+  ;; reached the buffer that was current at startup.
+  (add-hook 'prog-mode-hook #'display-line-numbers-mode)
+  (add-hook 'text-mode-hook #'display-line-numbers-mode)
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (derived-mode-p 'prog-mode 'text-mode)
+        (display-line-numbers-mode 1))))
   (tool-bar-mode -1)
   (scroll-bar-mode -1)
   (menu-bar-mode -1)
@@ -104,10 +113,7 @@
 
   (pkg/use treemacs)
 
-  ;; `:defer nil': `pkg/use' defers otherwise, and nothing else loads
-  ;; which-key, so the mode never came on (ideas#1174).
   (pkg/use which-key
-    :defer nil
     :config
     (which-key-mode))
 

@@ -19,20 +19,6 @@
 (require 'lib/pkg/core)
 (require 'core/utils)
 
-;; With a language server up, company's popup is open by the time TAB is
-;; pressed after a snippet key (idle delay 0), so its TAB has to expand the
-;; snippet too, or `def' + TAB never expands (ideas#1174).
-(defun ide/company-tab ()
-  "TAB in the completion popup: expand a snippet keyed at point, else complete."
-  (interactive)
-  (if (and (bound-and-true-p yas-minor-mode)
-           (fboundp 'yas-maybe-expand-abbrev-key-filter)
-           (yas-maybe-expand-abbrev-key-filter t))
-      (progn
-        (company-abort)
-        (yas-expand))
-    (company-complete-common-or-cycle)))
-
 (defun ide/initialize ()
   "Initialize Noteditor's IDE plugin."
   ;; LSP and tree-sitter for the languages: once every plugin has loaded, so
@@ -97,11 +83,8 @@
 
   ;; DAP Mode for Debugging.  The language plugins add their adapters
   ;; (dap-python, dap-java, dap-lldb) once dap-mode loads.
-  ;; Loaded with lsp-mode, as `:after' means: without `:defer nil' it waited
-  ;; for `M-x dap-debug' (ideas#1174).
   (pkg/use dap-mode
     :after lsp-mode
-    :defer nil
     :config
     (dap-auto-configure-mode))
 
@@ -119,15 +102,12 @@
 
   (pkg/use edbi)
 
-  ;; `:defer nil' so `global-company-mode' is on at startup; deferred, it
-  ;; waited for something to load company (ideas#1174).
   (pkg/use company
-    :defer nil
     :bind (:map company-active-map
                 ("M-n" . company-select-next)
                 ("M-p" . company-select-previous)
-                ("TAB" . ide/company-tab)
-		("<tab>" . ide/company-tab)
+                ("TAB" . company-complete-common-or-cycle)
+		("<tab>" . company-complete-common-or-cycle)
                 ("M-d" . company-show-doc-buffer))
     :config
     (progn
@@ -143,17 +123,10 @@
 
   (pkg/use company-box
     :after company
-    :defer nil
     :config
     (add-hook 'company-mode-hook 'company-box-mode))
 
-  ;; Snippets in every buffer, from yasnippet-snippets' collection (its
-  ;; autoloads add it when yasnippet loads).  `:defer nil', or the mode never
-  ;; came on (ideas#1174).
-  (pkg/use yasnippet
-    :defer nil
-    :config
-    (yas-global-mode 1)))
+  (pkg/use yasnippet))
 
 (defun ide/enable-languages ()
   "LSP and tree-sitter for the registered languages.
