@@ -16,7 +16,7 @@ The package layer: use-package over the packages Nix provides.
 - Elisp: =lisp/plugins/core/core.el=
 
 ** editor
-*** editor
+*** basics
 Editing basics: navigation, search, windows, mode line, key hints.
 
 - Category: =editor=
@@ -24,7 +24,7 @@ Editing basics: navigation, search, windows, mode line, key hints.
 - Loads in: editor only
 - Emacs packages: =exec-path-from-shell=, =smart-mode-line=, =discover=, =avy=, =ace-window=, =ctrlf=, =treemacs=, =which-key=
 - Tools on the launchers' =PATH=: none
-- Elisp: =lisp/plugins/editor/core.el=
+- Elisp: =lisp/plugins/basics/core.el=
 
 *** project
 Projects: projectile, file search with ag and ripgrep, the project tree.

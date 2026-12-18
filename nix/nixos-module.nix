@@ -54,6 +54,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Renamed plugin options (ideas#1171) say so.
+    warnings = opts.pluginWarnings cfg.plugins;
+
     environment.systemPackages = [ package ];
 
     # Makes "noteditor" appear in the session list of any display manager

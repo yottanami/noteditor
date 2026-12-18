@@ -1,4 +1,4 @@
-;;; plugins/editor/core.el --- The general text-editing plugin -*- lexical-binding: t; -*-
+;;; plugins/basics/core.el --- The editing-basics plugin -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -26,7 +26,7 @@
 ;; The launcher's tool directories, in its order ($NOTEDITOR_TOOL_PATH, set
 ;; by the Nix package), first in PATH and `exec-path', followed by what was
 ;; there already, with no directory listed twice (ideas#1170).
-(defun noteditor-editor--restore-tool-path ()
+(defun noteditor-basics--restore-tool-path ()
   "Put the launcher's tool directories back at the front of PATH and `exec-path'."
   (let ((tools (split-string (or (getenv "NOTEDITOR_TOOL_PATH") "") path-separator t)))
     (when tools
@@ -42,8 +42,8 @@
                                     path-separator))
         (setq exec-path (funcall front exec-path))))))
 
-(defun editor/initialize ()
-  "Initilize Noteditor editor plugin."
+(defun basics/initialize ()
+  "Initialize the Noteditor basics plugin."
 
   (ido-mode 1)                        ;; Better open file completion also for projectile
   (display-line-numbers-mode 1)
@@ -77,7 +77,7 @@
   ;; That swaps in the login shell's PATH, which lacks the tools the
   ;; launcher put first (language servers and the like): put them back in
   ;; front (ideas#1170).
-  (noteditor-editor--restore-tool-path)
+  (noteditor-basics--restore-tool-path)
 
   (pkg/use smart-mode-line
     :straight (smart-mode-line :source melpa)
@@ -117,5 +117,5 @@
 
 )
 
-(provide 'plugins/editor/core)
-;;; plugins/editor/core.el ends here
+(provide 'plugins/basics/core)
+;;; plugins/basics/core.el ends here

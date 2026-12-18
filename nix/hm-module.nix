@@ -65,6 +65,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Renamed plugin options (ideas#1171) say so.
+    warnings = opts.pluginWarnings cfg.plugins;
+
     assertions = [
       {
         assertion = cfg.userConfig == null || cfg.userConfigFile == null;

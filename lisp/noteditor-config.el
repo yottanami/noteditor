@@ -118,10 +118,9 @@ $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
 (defvar noteditor-disabled-plugins nil
   "Plugins not to load, by name, e.g. \='(org web).
 A name means the plugin of that name; a name that isn't a plugin's means the
-category (\='languages).  To turn a whole category off when a plugin shares
-its name, write it with category: in front, e.g. \='category:editor (the
-editor category is the editor, project, git, ide and ai plugins).  Core can't
-be turned off.")
+category, e.g. \='editor (the basics, project, git, ide and ai plugins) or
+\='languages.  No plugin shares a name with a category; category: in front,
+e.g. \='category:editor, also names the category.  Core can't be turned off.")
 
 (defvar noteditor-enabled-plugins nil
   "Plugins to load that the build left out.

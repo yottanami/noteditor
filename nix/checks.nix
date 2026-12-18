@@ -65,7 +65,7 @@ let
   # One global binding per plugin that has one at startup.
   bindingCases = [
     {
-      plugin = "editor";
+      plugin = "basics";
       key = "s-j";
       command = "avy-goto-word-1";
     }
@@ -104,6 +104,7 @@ let
           plugins.languages.java.enable = false;
           apps.terminal = "xterm";
           dunstBrowser = "firefox"; # the old name, now apps.browser
+          plugins.editor.editor.enable = false; # the old name, now basics
         };
       }
     ];
@@ -162,11 +163,12 @@ in
         else [ "$got" != "${c.command}" ] || exit 1; fi
       done
     '') bindingCases}
-    # A name is the plugin first (qa on PR 13): the editor plugin alone off
-    # keeps git, project, ide and ai; category:editor turns them all off; a
-    # name that is neither says so once.
+    # A name is the plugin first (qa on PR 13): the basics plugin alone off
+    # keeps git, project, ide and ai; editor, a category since the plugin is
+    # basics (ideas#1171), turns them all off, as category:editor still does;
+    # a name that is neither says so once.
     probe='(princ (format "BIND %S %S\n" (key-binding (kbd "s-j")) (key-binding (kbd "C-x g"))))'
-    for case in "editor:nil magit-status" "category:editor:nil nil" "nosuchplugin:avy-goto-word-1 magit-status"; do
+    for case in "basics:nil magit-status" "editor:nil nil" "category:editor:nil nil" "nosuchplugin:avy-goto-word-1 magit-status"; do
       name=''${case%%:*}; rest=''${case#*:}
       [ "$name" = category ] && { name=category:''${rest%%:*}; rest=''${rest#*:}; }
       export HOME=$(mktemp -d)
@@ -200,7 +202,7 @@ in
       ! grep -q '^Error' log
       [ "$(grep -c "plugin java isn't in this build; rebuild with it enabled" log)" = 1 ]
       [ "$(grep -c "core is core and can't be turned off" log)" = 1 ]
-      grep -q '^LOADED core editor project' log
+      grep -q '^LOADED core basics project' log
       ! grep -q '^LOADED.* java' log
       touch $out
     '';
@@ -215,6 +217,14 @@ in
     assert lib.assertMsg (lib.any (
       w: lib.hasInfix "dunstBrowser" w
     ) nixosEval.config.warnings) "noteditor: dunstBrowser gave no deprecation warning";
+    assert lib.assertMsg (
+      !(lib.elem "basics" nixosPlugins)
+    ) "noteditor: plugins.editor.editor.enable = false (the old name) left basics in";
+    assert lib.assertMsg (lib.elem "project" nixosPlugins)
+      "noteditor: the old plugins.editor.editor turned the editor category off";
+    assert lib.assertMsg (lib.any (
+      w: lib.hasInfix "programs.noteditor.plugins.editor" w && lib.hasInfix "renamed to `basics'" w
+    ) nixosEval.config.warnings) "noteditor: plugins.editor.editor gave no rename warning";
     assert lib.assertMsg (
       !(lib.elem "web" nixosPlugins)
     ) "noteditor: plugins.web.enable = false left web in";
@@ -488,4 +498,33 @@ in
       grep -q "^PROBE path=.*:${pkgs.coreutils}/bin$" log || { echo "PATH isn't the launcher's"; exit 1; }
       touch $out
     '';
+
+  # A name in noteditor-disabled-plugins means one set of plugins (ideas#1171):
+  # no plugin is named like a category with other plugins in it, as the
+  # editor plugin was.  A category's only plugin may share its name (core,
+  # web, wm, theme, org): there the plugin and the category are the same set.
+  names =
+    let
+      clashes = lib.filter (
+        p:
+        lib.elem p.name categories
+        && lib.length (inCategory p.name) + (if p.category == p.name then 0 else 1) > 1
+      ) manifest;
+    in
+    runCommand "noteditor-names" { } (
+      if clashes == [ ] then
+        ''
+          echo "plugins: ${lib.concatMapStringsSep " " (p: p.name) manifest}"
+          echo "categories: ${lib.concatStringsSep " " categories}"
+          echo "no plugin is named like a category with other plugins in it"
+          touch $out
+        ''
+      else
+        ''
+          echo "plugins named like a category with other plugins in it: ${
+            lib.concatMapStringsSep ", " (p: "${p.name} (in ${p.category})") clashes
+          }"
+          exit 1
+        ''
+    );
 }

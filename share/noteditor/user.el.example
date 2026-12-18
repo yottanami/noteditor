@@ -31,8 +31,8 @@
 ;; needed.  Names and categories are in nix/plugins.nix; core can't be turned
 ;; off.  A plugin the build left out needs a rebuild with it enabled.
 ;;
-;; A name is a plugin's; a name no plugin has is a category ('languages);
-;; category:editor is the whole editor category, editor alone the plugin.
+;; A name is a plugin's; a name no plugin has is a category ('languages, or
+;; 'editor for basics, project, git, ide and ai); 'basics alone is the plugin.
 ;; (setq noteditor-disabled-plugins '(ai web))
 ;; ---------------------------------------------------------------------------
 
