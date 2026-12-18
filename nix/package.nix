@@ -134,13 +134,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "noteditor";
   version = "0.3.0";
 
-  # The release tag.  Its hash is filled in when v0.3.0 is tagged (ideas#1147);
-  # until then the flake builds the working tree instead (flake.nix sets src).
+  # The release tag.  The flake builds the working tree instead (flake.nix
+  # sets src); this is the source a nixpkgs package fetches.
   src = fetchFromGitHub {
     owner = "yottanami";
     repo = "noteditor";
     tag = "v${finalAttrs.version}";
-    hash = lib.fakeHash;
+    hash = "sha256-VvfhMmnq8BsMpILSFXAKeDtUZVrvRyeGfcQ5G1tvsOQ=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
