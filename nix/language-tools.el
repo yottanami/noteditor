@@ -15,10 +15,13 @@
 (let* ((root (make-temp-file "proj" t))
        (default-directory (file-name-as-directory root))
        (cmd (lsp-java--ls-command))
-       (cache (expand-file-name "noteditor/jdtls/" (or (getenv "XDG_CACHE_HOME") "~/.cache")))
+       (xdg (getenv "XDG_CACHE_HOME"))
+       (cache (expand-file-name "noteditor/jdtls/"
+                                (if (and xdg (not (string-empty-p xdg))) xdg "~/.cache")))
        (arg (lambda (flag) (cadr (member flag cmd)))))
   (dolist (flag '("-configuration" "-data"))
     (let ((dir (funcall arg flag)))
+      (princ (format "DIR %s at %s\n" flag dir))
       (princ (format "DIR %s in-cache=%s writable=%s\n" flag
                      (and dir (string-prefix-p cache (expand-file-name dir)) t)
                      (and dir (file-writable-p (expand-file-name "probe" dir)) t))))))
