@@ -96,8 +96,10 @@ At run time, in =user.el=, any of them:
 #+BEGIN_SRC emacs-lisp
 (setq noteditor-apps '((terminal . "xterm") (browser . "firefox")))
 #+END_SRC
-=$TERMINAL=, =$BROWSER= and =$MUSIC_PLAYER=, when set, still win over the
-build's choice (not over =user.el=). An unknown name under =apps= or
+Which one wins: =user.el= first, then an app set in Nix (the package's
+=apps= or =programs.noteditor.apps=), then =$TERMINAL=, =$BROWSER= or
+=$MUSIC_PLAYER=, then the default. A Nix app left at its default doesn't
+count as set, so those variables keep working when Nix sets nothing. An unknown name under =apps= or
 =plugins=, in the package or the module, stops evaluation and lists the valid
 names.
 

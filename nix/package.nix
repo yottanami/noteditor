@@ -51,7 +51,13 @@ let
   appsResolved = builtins.deepSeq appValues (
     lib.mapAttrs (name: spec: appValues.${name} or spec.default) appSpecs
   );
-  appsJSON = builtins.toJSON appsResolved;
+  # Set apart from defaults (ideas#1152 c8): user.el, then an app set here,
+  # then $TERMINAL and the like, then the default.  So only apps the caller
+  # gave count as set.
+  appsJSON = builtins.toJSON {
+    set = builtins.deepSeq appValues appValues;
+    defaults = lib.mapAttrs (_: spec: spec.default) appSpecs;
+  };
 
   # An Emacs with the enabled plugins' packages only.
   noteditorEmacs = pkgs.callPackage ./emacs.nix { plugins = enabledPlugins; };

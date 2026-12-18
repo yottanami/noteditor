@@ -66,12 +66,25 @@ or the package's `apps').  \"\" means Emacs' own: the prompt for the
 launcher, Dired for the file manager, $SHELL (else bash) for the shell.")
 
 (defvar noteditor--app-defaults nil
-  "The apps the build chose, read from apps.json at startup.")
+  "The apps as the build wrote them (apps.json): set ones and defaults.")
+
+(defconst noteditor--app-env
+  '((terminal . "TERMINAL") (browser . "BROWSER") (mediaPlayer . "MUSIC_PLAYER"))
+  "Environment variables that can choose an app the build didn't set.")
 
 (defun noteditor-app (app)
-  "The command for APP: user.el's `noteditor-apps' first, then the build's."
-  (let ((user (assq app noteditor-apps)))
-    (if user (cdr user) (alist-get app noteditor--app-defaults))))
+  "The command for APP (ideas#1152 c8): `noteditor-apps' in user.el first,
+then an app set in Nix (the package's apps, programs.noteditor.apps), then
+its environment variable ($TERMINAL, $BROWSER, $MUSIC_PLAYER), then the
+default.  An empty variable counts as unset."
+  (let* ((user (assq app noteditor-apps))
+         (set (assq app (alist-get 'set noteditor--app-defaults)))
+         (env (let ((v (getenv (or (alist-get app noteditor--app-env) ""))))
+                (and v (not (string-empty-p v)) v))))
+    (cond (user (cdr user))
+          (set (cdr set))
+          (env env)
+          (t (alist-get app (alist-get 'defaults noteditor--app-defaults))))))
 
 (defvar noteditor-after-plugins-hook nil
   "Run once every plugin of the session has loaded.")

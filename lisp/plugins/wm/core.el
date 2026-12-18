@@ -22,19 +22,12 @@
 Possible values include '--above', '--below', '--left-of', '--right-of'.")
 
 ;; Which program each app key starts comes from `noteditor-app' (ideas#1152):
-;; the build's choice (nix/apps.nix, the package's `apps', the NixOS module's
-;; programs.noteditor.apps) under user.el's `noteditor-apps'.  $TERMINAL,
-;; $BROWSER and $MUSIC_PLAYER still win over the defaults, as before.
+;; user.el's `noteditor-apps', then an app set in Nix, then $TERMINAL,
+;; $BROWSER or $MUSIC_PLAYER, then the default (nix/apps.nix).
 
-(defun wm/app (app env)
-  "The command for APP: user.el's choice, else $ENV, else the build's."
-  (or (cdr (assq app noteditor-apps))
-      (let ((v (getenv env))) (and v (not (string-empty-p v)) v))
-      (noteditor-app app)))
-
-(defun wm/launch-app (app &optional env)
-  "Start APP's command; with ENV, that variable can choose it too."
-  (wm/launch (if env (wm/app app env) (noteditor-app app))))
+(defun wm/launch-app (app)
+  "Start APP's command."
+  (wm/launch (noteditor-app app)))
 
 ;;; Initialization
 
@@ -291,15 +284,15 @@ Unlike a bare `start-process', this honours multi-word commands such as
           ;; Bind "s-m" to the configured music player.
           ([?\s-m] . (lambda ()
                        (interactive)
-                       (wm/launch-app 'mediaPlayer "MUSIC_PLAYER")))
+                       (wm/launch-app 'mediaPlayer)))
           ;; Bind "s-b" to the configured web browser.
           ([?\s-b] . (lambda ()
                        (interactive)
-                       (wm/launch-app 'browser "BROWSER")))
+                       (wm/launch-app 'browser)))
           ;; Bind "s-x" to the configured terminal.
           ([?\s-x] . (lambda ()
                        (interactive)
-                       (wm/launch-app 'terminal "TERMINAL")))
+                       (wm/launch-app 'terminal)))
           ;; Bind "s-t" to "tab-bar-mode".
           ([?\s-t] . tab-bar-mode)
           ;; Media keys.  EXWM grabs these on the root window so they work

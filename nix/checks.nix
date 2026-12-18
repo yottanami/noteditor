@@ -316,4 +316,32 @@ in
       EOF
       touch $out
     '';
+
+  # Which terminal wins (ideas#1152 c8): user.el, then an app set in Nix,
+  # then $TERMINAL, then the default.  A Nix app left at its default doesn't
+  # count as set.
+  app-precedence =
+    let
+      kitty = noteditor.override { apps.terminal = "kitty"; };
+      probe = ''(princ (format "TERMINAL %s\n" (noteditor-app (quote terminal))))'';
+    in
+    runCommand "noteditor-app-precedence" { } ''
+      export XDG_CONFIG_HOME=
+      t() {   # t <label> <package> <$TERMINAL> <user.el terminal or -> <want>
+        export HOME=$(mktemp -d)
+        if [ "$4" != - ]; then
+          mkdir -p $HOME/.config/noteditor
+          echo "(setq noteditor-apps '((terminal . \"$4\")))" > $HOME/.config/noteditor/user.el
+        fi
+        got=$(TERMINAL="$3" $2/bin/noteditor --batch --eval '${probe}' 2>&1 | sed -n 's/^TERMINAL //p')
+        echo "$1: $got"
+        [ "$got" = "$5" ] || exit 1
+      }
+      t "default"                          ${noteditor} ""     -     alacritty
+      t "\$TERMINAL, Nix unset"            ${noteditor} foot   -     foot
+      t "Nix set, \$TERMINAL too"          ${kitty}     foot   -     kitty
+      t "Nix set, no \$TERMINAL"           ${kitty}     ""     -     kitty
+      t "user.el over Nix and \$TERMINAL"  ${kitty}     foot   xterm xterm
+      touch $out
+    '';
 }

@@ -108,17 +108,32 @@ let
       );
     };
 
-  appsModule = {
-    freeformType = freeform;
-    options = lib.mapAttrs (
-      name: spec:
-      lib.mkOption {
-        type = if builtins.isBool spec.default then lib.types.bool else lib.types.str;
-        inherit (spec) default;
-        description = spec.description + lib.optionalString (spec ? key) " Key: ${spec.key}.";
-      }
-    ) appSpecs;
-  };
+  appsModule =
+    { options, config, ... }:
+    {
+      freeformType = freeform;
+      options =
+        lib.mapAttrs (
+          name: spec:
+          lib.mkOption {
+            type = if builtins.isBool spec.default then lib.types.bool else lib.types.str;
+            inherit (spec) default;
+            description = spec.description + lib.optionalString (spec ? key) " Key: ${spec.key}.";
+          }
+        ) appSpecs
+        // {
+          # Only the apps the configuration set: a default doesn't count, so
+          # $TERMINAL and the like still choose those (ideas#1152 c8).
+          choices = lib.mkOption {
+            internal = true;
+            readOnly = true;
+            type = lib.types.attrs;
+            default = lib.filterAttrs (n: _: isSet options.${n}) (
+              lib.genAttrs (lib.attrNames appSpecs) (n: config.${n})
+            );
+          };
+        };
+    };
 in
 {
   inherit categories;
@@ -144,6 +159,6 @@ in
   # The apps for the package's `apps'.
   appChoices =
     apps:
-    assert checkKnown "apps" (lib.attrNames appSpecs) apps;
-    lib.genAttrs (lib.attrNames appSpecs) (n: apps.${n});
+    assert checkKnown "apps" (lib.attrNames appSpecs ++ [ "choices" ]) apps;
+    apps.choices;
 }
