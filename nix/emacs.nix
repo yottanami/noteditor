@@ -6,13 +6,14 @@
 # whose load-path already contains each package (native-compiled).
 {
   lib,
-  pkgs,
-  emacs ? pkgs.emacs,
+  emacs,
+  emacsPackagesFor,
+  fetchFromGitHub,
   plugins ? import ./plugins.nix,
 }:
 
 let
-  emacsPkgs = pkgs.emacsPackagesFor emacs;
+  emacsPkgs = emacsPackagesFor emacs;
 
   # Packages nixpkgs' Emacs set doesn't have, built here.  A manifest entry
   # names them like any other package.
@@ -21,7 +22,7 @@ let
     helm-ag = emacsPkgs.melpaBuild {
       pname = "helm-ag";
       version = "0.62-unstable-2023-12-31";
-      src = pkgs.fetchFromGitHub {
+      src = fetchFromGitHub {
         owner = "syohex";
         repo = "emacs-helm-ag";
         rev = "a7b43d9622ea5dcff3e3e0bb0b7dcc342b272171";
@@ -29,7 +30,7 @@ let
       };
       packageRequires = [ emacsPkgs.helm ];
       meta = {
-        description = "The silver searcher (ag) integration with helm";
+        description = "Helm interface to the silver searcher (ag)";
         homepage = "https://github.com/syohex/emacs-helm-ag";
         license = lib.licenses.gpl3Plus;
       };

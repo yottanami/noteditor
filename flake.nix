@@ -11,19 +11,23 @@
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      # The working tree, for the flake's builds; nix/package.nix fetches the
+      # release tag (ideas#1144).
+      localSrc = nixpkgs.lib.cleanSource ./.;
     in
     {
       # Overlay exposing `pkgs.noteditor` (and `pkgs.noteditorEmacs`), so the
       # NixOS module's `mkPackageOption pkgs "noteditor"` resolves.
       overlays.default = final: prev: {
-        noteditor = final.callPackage ./nix/package.nix { };
+        # The by-name package (nix/package.nix), on the working tree.
+        noteditor = (final.callPackage ./nix/package.nix { }).overrideAttrs { src = localSrc; };
         noteditorEmacs = final.noteditor.emacs;
       };
 
       packages = forAllSystems (
         pkgs:
         let
-          noteditor = pkgs.callPackage ./nix/package.nix { };
+          noteditor = (pkgs.callPackage ./nix/package.nix { }).overrideAttrs { src = localSrc; };
           noteditorEmacs = noteditor.emacs;
         in
         {
