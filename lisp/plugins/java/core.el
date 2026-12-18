@@ -28,7 +28,7 @@
   ;; NOTEDITOR_JDTLS_HOME in the wrapper) instead of its runtime auto-download.
   (pkg/use lsp-java
     :init
-    (when-let ((jdtls-home (getenv "NOTEDITOR_JDTLS_HOME")))
+    (when-let* ((jdtls-home (getenv "NOTEDITOR_JDTLS_HOME")))
       (setq lsp-java-server-install-dir jdtls-home)))
   (with-eval-after-load 'dap-mode
     (require 'dap-java)))

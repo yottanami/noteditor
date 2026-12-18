@@ -63,11 +63,13 @@ if [ -z "$user" ] || [ "$user" = root ]; then
     echo "$me: run it with sudo from your own account, or pass --user NAME" >&2
     exit 1
 fi
-home=$(getent passwd "$user" | cut -d: -f6)
-if [ -z "$home" ]; then
-    echo "$me: no user $user" >&2
+# getent fails for an unknown name, which set -e would turn into a silent
+# exit, so it's tested here (ideas#1158).
+if ! entry=$(getent passwd "$user"); then
+    echo "$me: user $user doesn't exist" >&2
     exit 1
 fi
+home=$(printf '%s\n' "$entry" | cut -d: -f6)
 
 # The profile that has noteditor-wm: nix profile and nix-env use
 # ~/.nix-profile (newer Nix also ~/.local/state/nix/profile); Home Manager

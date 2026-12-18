@@ -18,6 +18,13 @@ let
   # Packages nixpkgs' Emacs set doesn't have, built here.  A manifest entry
   # names them like any other package.
   extraEmacsPackages = {
+    # MELPA's recipe data in nixpkgs lists no dependencies for edbi (it has
+    # none since the 2026-12 nixpkgs), so it fails to byte-compile on
+    # (require 'epc).  Give it back the one it needs (ideas#1158).
+    edbi = emacsPkgs.edbi.overrideAttrs (old: {
+      packageRequires = (old.packageRequires or [ ]) ++ [ emacsPkgs.epc ];
+    });
+
     # Pinned to a specific commit for reproducibility.
     helm-ag = emacsPkgs.melpaBuild {
       pname = "helm-ag";

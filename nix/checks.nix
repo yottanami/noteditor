@@ -344,4 +344,20 @@ in
       t "user.el over Nix and \$TERMINAL"  ${kitty}     foot   xterm xterm
       touch $out
     '';
+
+  # Starting is quiet (ideas#1158): a user.el without a lexical-binding
+  # cookie, as people write them, gives no warning on Emacs 31, and no
+  # plugin warns about obsolete macros.  Both sessions, every plugin on.
+  quiet-start = runCommand "noteditor-quiet-start" { nativeBuildInputs = [ pkgs.procps ]; } ''
+    export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+    mkdir -p $HOME/.config/noteditor
+    echo '(setq noteditor-test-user-marker "loaded")' > $HOME/.config/noteditor/user.el
+    for bin in noteditor noteditor-wm; do
+      ${noteditor}/bin/$bin --batch --eval '(princ (format "MARK %s WARNINGS %S\n" (bound-and-true-p noteditor-test-user-marker) (and (get-buffer "*Warnings*") (with-current-buffer "*Warnings*" (buffer-string)))))' > log 2>&1 || { cat log; exit 1; }
+      echo "$bin: $(grep '^MARK' log)"
+      grep -qx 'MARK loaded WARNINGS nil' log || { cat log; exit 1; }
+      if grep -nE 'lexical-binding. cookie|is an obsolete (macro|function)' log; then exit 1; fi
+    done
+    touch $out
+  '';
 }

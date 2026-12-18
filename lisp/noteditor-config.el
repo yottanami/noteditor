@@ -49,12 +49,25 @@ A starting point ships as share/noteditor/user.el.example."
         (expand-file-name "~/.noteditor/noteditor-user.el")))
 
 ;; The user's overrides come before the plugins, so the plugins see them.
+(defun noteditor-load-user-file (file)
+  "Load the user's FILE.
+Emacs 31 warns, in a *Warnings* buffer on every start, about a file without
+a `lexical-binding' cookie; a user.el often has none (Home Manager's
+userConfig didn't, ideas#1158).  It still loads as before, with dynamic
+binding; only that warning is left out, for this file."
+  ;; Emacs's own switch for this one warning (see
+  ;; `internal--get-default-lexical-binding').  Special, so the let reaches
+  ;; `load' even if warnings.el hasn't defined it yet.
+  (defvar warning-inhibit-types)
+  (let ((warning-inhibit-types '((files missing-lexbind-cookie))))
+    (load file nil 'nomessage)))
+
 (let ((new (noteditor-user-file)))
   (if (file-exists-p new)
-      (load new nil 'nomessage)
+      (noteditor-load-user-file new)
     (let ((old (seq-find #'file-exists-p (noteditor-old-user-files))))
       (when old
-        (load old nil 'nomessage)
+        (noteditor-load-user-file old)
         (message "Noteditor: %s has moved to %s; it was loaded from the old place this time"
                  (abbreviate-file-name old) (abbreviate-file-name new))))))
 
