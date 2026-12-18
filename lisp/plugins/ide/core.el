@@ -83,8 +83,11 @@
 
   ;; DAP Mode for Debugging.  The language plugins add their adapters
   ;; (dap-python, dap-java, dap-lldb) once dap-mode loads.
+  ;; Loaded with lsp-mode, as `:after' means: without `:defer nil' it waited
+  ;; for `M-x dap-debug' (ideas#1174).
   (pkg/use dap-mode
     :after lsp-mode
+    :defer nil
     :config
     (dap-auto-configure-mode))
 
@@ -102,7 +105,10 @@
 
   (pkg/use edbi)
 
+  ;; `:defer nil' so `global-company-mode' is on at startup; deferred, it
+  ;; waited for something to load company (ideas#1174).
   (pkg/use company
+    :defer nil
     :bind (:map company-active-map
                 ("M-n" . company-select-next)
                 ("M-p" . company-select-previous)
@@ -123,6 +129,7 @@
 
   (pkg/use company-box
     :after company
+    :defer nil
     :config
     (add-hook 'company-mode-hook 'company-box-mode))
 
