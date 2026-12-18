@@ -1,4 +1,4 @@
-;;; Noteditor --- Based on FG42 -*- lexical-binding: t; -*-
+;;; core/utils.el --- Shared helpers: the install path and plugin loading -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -16,8 +16,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ;;
 ;;; Commentary:
-;;
-;;
+;; Defines `noteditor-home' and `load-plugin', which every plugin goes through.
 ;;; Code:
 
 (defvar noteditor-home (getenv "NOTEDITOR_HOME")
@@ -32,4 +31,4 @@
   )
 
 (provide 'core/utils)
-;;; utils.el ends here
+;;; core/utils.el ends here

@@ -1,7 +1,7 @@
 * Noteditor
 [[./share/images/screenshot.png]]
 *Noteditor* is an open-source, all-in-one window manager and text editor designed to streamline your development experience.
-Powered by *Emacs* and on the foundation of *FG42*, and *EXWM*.
+Powered by *Emacs* and *EXWM*. Noteditor started from *FG42*, an Emacs-based editor; its core and plugin layout come from there.
 
 All dependencies — both Emacs packages and the external command-line tools
 noteditor uses — are provided by *Nix* at build time. There is nothing to
@@ -51,10 +51,12 @@ $ nix-build
 
 ** Configuration
 *** User overrides
-Drop a =noteditor-user.el= in any of these locations (first match wins) to
-extend or override the configuration without touching the package:
-- =$XDG_CONFIG_HOME/noteditor/noteditor-user.el=
-- =~/.noteditor/noteditor-user.el=
+Put your overrides in =~/.config/noteditor/user.el= (or
+=$XDG_CONFIG_HOME/noteditor/user.el=) to extend or override the configuration
+without touching the package. It is read before the plugins load. A
+commented starting point ships as =share/noteditor/user.el.example=. A file at
+the old place, =~/.noteditor/noteditor-user.el=, is still read, with a
+message saying it moved.
 
 *** Adding extra runtime tools
 Browsers, media players and terminals that are unfree or not in nixpkgs
@@ -123,7 +125,7 @@ language server is bundled by Nix — nothing is installed at runtime.
 
 *** Selecting languages
 All six languages are on by default. To enable only a subset, set
-=noteditor-devel-languages= in your =noteditor-user.el= *before* the plugin
+=noteditor-devel-languages= in your =user.el= *before* the plugin
 loads:
 #+BEGIN_SRC emacs-lisp
 ;; Valid symbols: c-cpp python ruby java typescript javascript

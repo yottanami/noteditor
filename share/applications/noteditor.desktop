@@ -1,5 +1,4 @@
 [Desktop Entry]
-Encoding=UTF-8
 Name=noteditor
 GenericName=Text Editor
 Comment=Emacs-based IDE
@@ -10,4 +9,4 @@ Categories=Development;TextEditor;
 StartupWMClass=Noteditor
 Exec=@bindir@/noteditor %F
 Icon=noteditor
-Version=0.1
+Version=1.5

@@ -1,4 +1,4 @@
-;;; Noteditor --- Based on FG42 -*- lexical-binding: t; -*-
+;;; plugins/theme/core.el --- Looks: theme, mode line and the splash screen -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -16,8 +16,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ;;
 ;;; Commentary:
-;;
-;;
+;; The theme, the mode line and the Noteditor splash buffer with its logo.
 ;;; Code:
 (require 'lib/pkg/core)
 
@@ -73,7 +72,7 @@ footer menu) to black."
   "Directory of the theme plugin, used to locate bundled assets.")
 
 (defvar theme/welcome-image
-  (let ((dir (expand-file-name "../../share/images/" theme/plugin-directory)))
+  (let ((dir (expand-file-name "../../../share/images/" theme/plugin-directory)))
     ;; Prefer a user-supplied raster logo if present, else the bundled SVG.
     (let ((png (expand-file-name "logo.png" dir)))
       (if (file-exists-p png) png (expand-file-name "logo.svg" dir))))
@@ -140,4 +139,4 @@ Falls back to a short text banner on a non-graphical display or when
   (add-hook 'emacs-startup-hook #'theme/show-welcome))
 
 (provide 'plugins/theme/core)
-;;; core.el ends here
+;;; plugins/theme/core.el ends here

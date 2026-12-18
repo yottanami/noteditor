@@ -1,13 +1,11 @@
 [Desktop Entry]
-Encoding=UTF-8
 Name=noteditor
 GenericName=noteditor
 Comment=Emacs-based window manager (EXWM)
-Type=XSession
+Type=Application
 Terminal=false
-DesktopNames=noteditor
 X-LightDM-DesktopName=noteditor
 StartupWMClass=Noteditor
 Exec=@bindir@/noteditor-wm
 Icon=noteditor
-Version=0.1
+Version=1.5

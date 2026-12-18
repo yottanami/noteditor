@@ -1,4 +1,4 @@
-;;; Noteditor --- Based on FG42 -*- lexical-binding: t; -*-
+;;; lib/pkg/core.el --- The package layer over Nix-provided packages -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -16,8 +16,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ;;
 ;;; Commentary:
-;;
-;;
+;; Wraps `use-package' so packages come from Nix only: no archives, no downloads.
 ;;; Code:
 
 (require 'core/utils)
@@ -65,4 +64,4 @@ nil' is forced so `use-package' never reaches out to a package archive."
      ,@(inject-defer (pkg/strip-straight details))))
 
 (provide 'lib/pkg/core)
-;;; core.el ends here
+;;; lib/pkg/core.el ends here
