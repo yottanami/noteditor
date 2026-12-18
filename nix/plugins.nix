@@ -120,6 +120,7 @@ in
       "company"
       "company-box"
       "yasnippet"
+      "yasnippet-snippets"
       "rainbow-delimiters"
       "edbi"
     ];
