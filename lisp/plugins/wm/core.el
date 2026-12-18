@@ -1,4 +1,4 @@
-;;; plugins/wm/core.el --- EXWM Window Manager Configuration -*- lexical-binding: t; -*-
+;;; plugins/wm/core.el --- The EXWM window-manager plugin -*- lexical-binding: t; -*-
 
 ;; Author: yottanami <yottanami@gnu.org>
 ;; URL: https://github.com/yottanami/noteditor
@@ -314,4 +314,4 @@ Unlike a bare `start-process', this honours multi-word commands such as
 ;;; Provide Feature
 
 (provide 'plugins/wm/core)
-;;; core.el ends here
+;;; plugins/wm/core.el ends here

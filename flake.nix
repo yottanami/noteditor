@@ -46,14 +46,7 @@
       });
 
       devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
-            self.packages.${pkgs.system}.noteditorEmacs
-            pkgs.fd
-            (pkgs.silver-searcher-ng or pkgs.silver-searcher)
-            pkgs.nixd
-          ];
-        };
+        default = import ./shell.nix { inherit pkgs; };
       });
 
       nixosModules.default = ./nix/nixos-module.nix;

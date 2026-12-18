@@ -1,4 +1,4 @@
-;;; Noteditor -*- lexical-binding: t; -*-
+;;; plugins/editor/core.el --- The general text-editing plugin -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -101,4 +101,4 @@
 )
 
 (provide 'plugins/editor/core)
-;;; core.el ends here
+;;; plugins/editor/core.el ends here

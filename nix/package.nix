@@ -10,6 +10,9 @@
 
   # Runtime tools bundled by default (all free, all in nixpkgs).
   fd,
+  silver-searcher-ng, # provides `ag`
+  typescript-language-server,
+  typescript,
   nixd,
   nodejs,
   clang-tools,
@@ -32,17 +35,6 @@
 }:
 
 let
-  # `silver-searcher' (provides `ag') was renamed to `silver-searcher-ng' in
-  # newer nixpkgs; older revisions only have the original name.  Use whichever
-  # this nixpkgs provides so the package builds against either.
-  silverSearcher = pkgs.silver-searcher-ng or pkgs.silver-searcher;
-
-  # `typescript-language-server' and `typescript' moved to the top level in
-  # recent nixpkgs but historically lived under `nodePackages'; accept either so
-  # the package builds against old and new revisions alike.
-  tsServer = pkgs.typescript-language-server or pkgs.nodePackages.typescript-language-server;
-  tsc = pkgs.typescript or pkgs.nodePackages.typescript;
-
   # python with the LSP server and debug adapter noteditor expects.
   pythonEnv = python3.withPackages (ps: [
     ps.python-lsp-server
@@ -51,13 +43,13 @@ let
 
   runtimeTools = [
     fd
-    silverSearcher # provides `ag`
+    silver-searcher-ng # provides `ag`
     nixd
     nodejs
     clang-tools # provides `clangd`
     pythonEnv # provides `pylsp` and debugpy
-    tsServer # provides `typescript-language-server` (TS/JS LSP)
-    tsc # provides `tsc`, the compiler the TS server shells out to
+    typescript-language-server # TS/JS LSP
+    typescript # provides `tsc`, the compiler the TS server shells out to
     jdt-language-server # provides `jdtls` (Java LSP)
     jdk21 # JDK for jdtls + dap-java
     lldb # provides `lldb-dap` (C/C++ debug adapter)
@@ -92,17 +84,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    # The whole elisp tree goes to one prefix so plugins keep finding their
-    # assets via the same relative paths (e.g. theme -> ../../share/images).
+    # The elisp tree and share/ go to one prefix, laid out as in the repo, so
+    # plugins find their assets by the same relative paths (theme ->
+    # ../../../share/images).
     home=$out/share/noteditor
     mkdir -p "$home"
-    cp -r core lib plugins noteditor-config.el noteditor-user.el "$home/"
-    cp -r share "$home/share"
+    cp -r lisp share "$home/"
 
     # -q skips the user's personal init; site files are kept because the
     # Nix Emacs relies on them to activate its packages and set native-comp
     # and exec paths.
-    commonFlags="--name Noteditor -q --no-splash --title Noteditor -l $home/noteditor-config.el"
+    commonFlags="--name Noteditor -q --no-splash --title Noteditor -l $home/lisp/noteditor-config.el"
 
     makeWrapper ${noteditorEmacs}/bin/emacs $out/bin/noteditor \
       --set NOTEDITOR_HOME "$home" \
@@ -117,6 +109,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_HOME "$home" \
       --set NOTEDITOR_NIX true \
       --set NOTEDITOR_WM true \
+      --set-default XDG_CURRENT_DESKTOP noteditor \
       --set NOTEDITOR_JDTLS_HOME "${jdt-language-server}/share/java/jdtls" \
       --set JAVA_HOME "${jdk21}" \
       --prefix PATH : ${binPath} \

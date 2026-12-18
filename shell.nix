@@ -1,14 +1,15 @@
-# Non-flake dev shell: `nix-shell` gives noteditor's Emacs plus the common
-# command-line tools it shells out to.
+# Development shell: noteditor's Emacs plus the command-line tools it shells
+# out to.  `nix-shell` uses the nixpkgs in flake.lock; the flake's
+# `devShells.default` is this same shell.
 {
-  pkgs ? import <nixpkgs> { },
+  pkgs ? import ./nix/pinned.nix,
 }:
 
 pkgs.mkShell {
   packages = [
     (pkgs.callPackage ./nix/emacs.nix { })
     pkgs.fd
-    (pkgs.silver-searcher-ng or pkgs.silver-searcher)
+    pkgs.silver-searcher-ng
     pkgs.nixd
   ];
 }

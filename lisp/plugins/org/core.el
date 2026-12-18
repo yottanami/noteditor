@@ -1,4 +1,4 @@
-;;; Noteditor --- Based on FG42 -*- lexical-binding: t; -*-
+;;; plugins/org/core.el --- The Org mode plugin -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -16,8 +16,7 @@
 ;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ;;
 ;;; Commentary:
-;;
-;;
+;; Org mode notes: loads org-roam.
 ;;; Code:
 (require 'lib/pkg/core)
 
@@ -28,4 +27,4 @@
 )
 
 (provide 'plugins/org/core)
-;;; core.el ends here
+;;; plugins/org/core.el ends here

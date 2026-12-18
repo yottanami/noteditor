@@ -1,0 +1,74 @@
+;;; noteditor-config.el --- Noteditor's entry point -*- lexical-binding: t; -*-
+;;
+;; This program is free software; you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+;;
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+;;
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;;
+;;; Commentary:
+;; Loaded by the `noteditor' and `noteditor-wm' launchers: reads the user's
+;; overrides, then loads the plugins for an editor or a window-manager session.
+;;; Code:
+
+;; Abort loudly on load errors only when explicitly debugging
+;; (set NOTEDITOR_DEBUG=true).  A normal launch stays quiet.
+(setq debug-on-error (string= (getenv "NOTEDITOR_DEBUG") "true"))
+
+(defvar noteditor-home (getenv "NOTEDITOR_HOME")
+  "Where Noteditor is installed: the directory holding `lisp/' and `share/'.")
+
+(defconst noteditor-lisp-directory
+  (file-name-directory (or load-file-name buffer-file-name default-directory))
+  "The directory of Noteditor's elisp: `core', `lib' and `plugins' live here.")
+(add-to-list 'load-path noteditor-lisp-directory)
+
+(setq user-emacs-directory "~/.noteditor/emacs.d")
+
+(defun noteditor-config-home ()
+  "$XDG_CONFIG_HOME, or ~/.config when it is unset or empty (as the XDG spec says)."
+  (let ((xdg (getenv "XDG_CONFIG_HOME")))
+    (if (and xdg (not (string-empty-p xdg))) xdg (expand-file-name "~/.config"))))
+
+(defun noteditor-user-file ()
+  "The user's override file: $XDG_CONFIG_HOME/noteditor/user.el.
+Falls back to ~/.config/noteditor/user.el when XDG_CONFIG_HOME is unset.
+A starting point ships as share/noteditor/user.el.example."
+  (expand-file-name "noteditor/user.el" (noteditor-config-home)))
+
+(defun noteditor-old-user-files ()
+  "Places earlier versions read the override file from, newest first."
+  (list (expand-file-name "noteditor/noteditor-user.el" (noteditor-config-home))
+        (expand-file-name "~/.noteditor/noteditor-user.el")))
+
+;; The user's overrides come before the plugins, so the plugins see them.
+(let ((new (noteditor-user-file)))
+  (if (file-exists-p new)
+      (load new nil 'nomessage)
+    (let ((old (seq-find #'file-exists-p (noteditor-old-user-files))))
+      (when old
+        (load old nil 'nomessage)
+        (message "Noteditor: %s has moved to %s; it was loaded from the old place this time"
+                 (abbreviate-file-name old) (abbreviate-file-name new))))))
+
+(require 'core/utils)
+
+(require 'lib/pkg/core)
+(pkg/initialize)
+
+(if (string= (getenv "NOTEDITOR_WM") "true")
+    (load-plugin "wm")
+  (load-plugin "editor")
+  (load-plugin "devel"))
+(load-plugin "theme")
+(load-plugin "org")
+
+(provide 'noteditor)
+;;; noteditor-config.el ends here

@@ -1,4 +1,4 @@
-;;; Noteditor -*- lexical-binding: t; -*-
+;;; plugins/devel/core.el --- The code-development plugin -*- lexical-binding: t; -*-
 ;;
 ;;
 ;;
@@ -29,7 +29,7 @@
 
   ;; --- Language IDE support -------------------------------------------------
   ;; Which languages get full IDE features (LSP + tree-sitter highlighting).
-  ;; Override in noteditor-user.el, e.g. (setq noteditor-devel-languages
+  ;; Override in ~/.config/noteditor/user.el, e.g. (setq noteditor-devel-languages
   ;; '(python ruby)).  Because the user file loads first and this is a `defvar',
   ;; a value the user set earlier is never clobbered -- their choice wins.
   (defvar noteditor-devel-languages
@@ -73,7 +73,8 @@ depend on whether tree-sitter remapping succeeded."
       ;; (setq projectile-auto-discover nil)
       (setq projectile-indexing-method 'native)
       (setq projectile-enable-caching t)
-      (setq projectile-project-search-path "~/src/")
+      ;; `projectile-project-search-path' is left alone (empty by default):
+      ;; set it in ~/.config/noteditor/user.el (see share/noteditor/user.el.example).
       )
     :bind (:map projectile-mode-map
 		("s-p" . projectile-command-map)
@@ -360,4 +361,4 @@ from the project root when possible. Lines starting with # are ignored."
 )
 
 (provide 'plugins/devel/core)
-;;; core.el ends here
+;;; plugins/devel/core.el ends here

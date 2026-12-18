@@ -1,0 +1,35 @@
+;;; user.el --- Your Noteditor overrides -*- lexical-binding: t; -*-
+;;
+;; This program is free software; you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+;;
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+;;
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+;;
+;;; Commentary:
+;; Copy this file to ~/.config/noteditor/user.el (or $XDG_CONFIG_HOME/noteditor/user.el) and edit it.
+;; It is read at startup, before the plugins load, so no Nix rebuild is needed.
+;;; Code:
+
+;; ---------------------------------------------------------------------------
+;; Developer languages.  Enable/disable full IDE support (LSP + tree-sitter
+;; highlighting + debugging) per language.  Default: all six on.
+;; Valid symbols: c-cpp python ruby java typescript javascript
+;;
+;; (setq noteditor-devel-languages '(python ruby typescript))
+;; ---------------------------------------------------------------------------
+
+;; ---------------------------------------------------------------------------
+;; Projects.  Where projectile looks for projects (empty by default).
+;;
+;; (setq projectile-project-search-path '("~/projects/"))
+;; ---------------------------------------------------------------------------
+
+;;; user.el ends here
