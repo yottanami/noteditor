@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # Only for the Home Manager module's check (ideas#1153).
   inputs.home-manager = {
-    url = "github:nix-community/home-manager/release-26.11"; # matches the nixpkgs lock
+    url = "github:nix-community/home-manager"; # master, which matches nixos-unstable
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
