@@ -172,7 +172,7 @@ in
   (plugin {
     name = "java";
     category = "languages";
-    description = "Java: jdtls and debugging, on JDK 21";
+    description = "Java: jdtls and debugging, on JDK 21 (jdtls itself runs on JDK 25)";
     emacsPackages = [ "lsp-java" ];
     tools = [
       "jdt-language-server"
@@ -185,6 +185,13 @@ in
       };
       JAVA_HOME = {
         tool = "jdk21";
+      };
+      # jdtls needs a newer Java than the projects' JDK 21: since 1.64 its
+      # bundles require Java 25 (ideas#1175).  It's the JDK nixpkgs' jdtls
+      # depends on anyway.
+      NOTEDITOR_JDTLS_JAVA = {
+        tool = "jdk25";
+        path = "bin/java";
       };
     };
   })

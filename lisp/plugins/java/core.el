@@ -18,6 +18,7 @@
 ;;; Code:
 (require 'lib/pkg/core)
 (require 'core/utils)
+(require 'cl-lib)
 
 ;; jdtls writes into its configuration directory and its workspace, so
 ;; neither can be in the read-only store (ideas#1175).  Both live under
@@ -68,8 +69,10 @@ Keyed on the install directory, so a new jdtls gets a fresh copy."
     (advice-add 'lsp-java--ls-command :around #'java--ls-command)
     ;; One server per project, so each gets its own workspace: lsp-mode
     ;; reuses a multi-root server for every project instead.
+    ;; By slot offset: the accessor's setter only exists once lsp-mode has
+    ;; loaded, after this file was read.
     (when-let* ((client (gethash 'jdtls lsp-clients)))
-      (setf (lsp--client-multi-root client) nil))))
+      (aset client (cl-struct-slot-offset 'lsp--client 'multi-root) nil))))
 
 (defun java/initialize ()
   "Initialize Noteditor's java plugin."
@@ -81,7 +84,10 @@ Keyed on the install directory, so a new jdtls gets a fresh copy."
   (pkg/use lsp-java
     :init
     (when-let* ((jdtls-home (getenv "NOTEDITOR_JDTLS_HOME")))
-      (setq lsp-java-server-install-dir jdtls-home)))
+      (setq lsp-java-server-install-dir jdtls-home))
+    ;; jdtls runs on its own, newer Java (see nix/plugins.nix).
+    (when-let* ((java (getenv "NOTEDITOR_JDTLS_JAVA")))
+      (setq lsp-java-java-path java)))
   (with-eval-after-load 'lsp-java
     (java--setup-lsp-java))
   (with-eval-after-load 'dap-mode
