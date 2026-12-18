@@ -4,4 +4,4 @@
   pkgs ? import ./nix/pinned.nix,
 }:
 
-pkgs.callPackage ./nix/package.nix { }
+(pkgs.callPackage ./nix/package.nix { }).overrideAttrs { src = pkgs.lib.cleanSource ./.; }
