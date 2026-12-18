@@ -388,19 +388,29 @@ in
 
   # The window-manager theme's text and syntax colours reach WCAG 4.5:1 on
   # its orange, and it's still orange with a black footer (ideas#1161).
-  # nix/wm-contrast.el runs on a real graphical frame (Xvfb), so Emacs
+  # nix/wm-contrast.el runs on a real graphical frame (one Xvfb), so Emacs
   # resolves every face itself, prints each ratio and exits 1 on a failure.
   wm-contrast =
     runCommand "noteditor-wm-contrast"
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xvfb-run
+          pkgs.xorg.xvfb
         ];
       }
       ''
         export HOME=$(mktemp -d) XDG_CONFIG_HOME=
-        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
+        # One X server for the whole check, used only once it says it's ready
+        # (-displayfd writes the display number when it accepts clients).
+        # A fresh xvfb-run per case raced its server's start and sometimes
+        # lost on a busy builder ("Cannot connect to X server").
+        Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp -noreset 3> display &
+        xvfb=$!
+        trap 'kill $xvfb 2>/dev/null || true' EXIT
+        for i in $(seq 100); do [ -s display ] && break; sleep 0.2; done
+        [ -s display ] || { echo "Xvfb didn't start"; exit 1; }
+        export DISPLAY=:$(cat display)
+        ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
         grep -E ':1|^background|^footer|^every' log
         touch $out
       '';
@@ -413,13 +423,23 @@ in
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xvfb-run
+          pkgs.xorg.xvfb
         ];
       }
       ''
         export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+        # One X server for the whole check, used only once it says it's ready
+        # (-displayfd writes the display number when it accepts clients).
+        # A fresh xvfb-run per case raced its server's start and sometimes
+        # lost on a busy builder ("Cannot connect to X server").
+        Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp -noreset 3> display &
+        xvfb=$!
+        trap 'kill $xvfb 2>/dev/null || true' EXIT
+        for i in $(seq 100); do [ -s display ] && break; sleep 0.2; done
+        [ -s display ] || { echo "Xvfb didn't start"; exit 1; }
+        export DISPLAY=:$(cat display)
         expect_fail() {   # expect_fail <case file> <face that must be named>
-          if WM_CONTRAST_PRELUDE=$1 xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1; then
+          if WM_CONTRAST_PRELUDE=$1 ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1; then
             echo "$1: the check passed, it should have failed"; cat log; exit 1
           fi
           grep -q "^below .*$2" log || { echo "$1: $2 isn't named"; cat log; exit 1; }
@@ -428,8 +448,8 @@ in
         expect_fail ${./wm-contrast-cases/type-face-dropped.el} font-lock-type-face
         expect_fail ${./wm-contrast-cases/master-theme.el} font-lock-comment-face
         expect_fail ${./wm-contrast-cases/grey-prompt.el} minibuffer-prompt
-        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1
-        grep -q '^region .* on #8ED3FF' log || { echo "region isn't measured on #8ED3FF"; grep '^region' log; exit 1; }
+        ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || true
+        grep -q '^region .* on #8ED3FF' log || { echo "region isn't measured on #8ED3FF"; cat log; exit 1; }
         echo "region: $(grep '^region' log | tr -s ' ')"
         touch $out
       '';
