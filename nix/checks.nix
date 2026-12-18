@@ -527,4 +527,23 @@ in
           exit 1
         ''
     );
+
+  # Line numbers in file and text buffers opened after startup, not in
+  # special buffers; s-g closes the s-w prompt (whose keymap swallows global
+  # keys) and any other prompt (ideas#1176).  The live checks are in the PR.
+  editing-keys =
+    let
+      lines = ''(dolist (f (quote ("a.py" "b.org"))) (with-current-buffer (find-file-noselect (expand-file-name f (make-temp-file "ln" t))) (princ (format "LINES %s=%s\n" f (and (bound-and-true-p display-line-numbers-mode) t))))) (with-current-buffer "*Messages*" (princ (format "LINES messages=%s\n" (and (bound-and-true-p display-line-numbers-mode) t))))'';
+      keys = ''(princ (format "SG global=%s switch-prompt=%s\n" (cdr (assoc (kbd "s-g") exwm-input-global-keys)) (lookup-key exwm-workspace-switch-map (kbd "s-g"))))'';
+    in
+    runCommand "noteditor-editing-keys" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+      ${noteditor}/bin/noteditor --batch --eval '(progn ${lines})' > log 2>&1 || { cat log; exit 1; }
+      ${noteditor}/bin/noteditor-wm --batch --eval '${keys}' >> log 2>&1 || { cat log; exit 1; }
+      grep -E '^(LINES|SG)' log
+      for want in 'LINES a.py=t' 'LINES b.org=t' 'LINES messages=nil' 'SG global=wm/quit switch-prompt=wm/abort-prompt'; do
+        grep -qxF "$want" log || { echo "want: $want"; exit 1; }
+      done
+      touch $out
+    '';
 }
