@@ -258,10 +258,11 @@ There's nothing to use directly, and it can't be turned off.
 
 *** editor
 **** basics
-Editing basics for the editor: file completion with =ido=, line numbers,
-paired brackets and a cleaner mode line (=smart-mode-line=). Search runs
-through =ctrlf=, which =ctrlf-mode= turns on in place of the built-in
-isearch.
+Editing basics for the editor: file completion with =ido=, line numbers in
+every file and text buffer, paired brackets, a cleaner mode line
+(=smart-mode-line=) and key hints (=which-key=: pause after a prefix key such
+as =C-x= and it lists what can follow). Search runs through =ctrlf=, which
+=ctrlf-mode= turns on in place of the built-in isearch.
 
 | =s-j=     | Jump to a word on screen (=avy-goto-word-1=)               |
 | =C-<tab>= | Jump to another window (=ace-window=)                      |
@@ -277,7 +278,7 @@ project with ag or ripgrep (=fd= and =ag= come with it).
 | =s-p= | Projectile's command map (=projectile-command-map=) |
 | =C-c p= | The same map                                      |
 
-Press =C-h= after =s-p= to list what follows it. To have projectile
+Pause after =s-p= and =which-key= lists what follows (or press =C-h=). To have projectile
 find your projects on its own, set where they live in =user.el=:
 #+BEGIN_SRC emacs-lisp
 (setq projectile-project-search-path '("~/src"))
@@ -394,7 +395,7 @@ Workspaces and windows:
 | =s-0= to =s-9= | Go to workspace 0 to 9                                                                  |
 | =s-o=          | Other window (=other-window=)                                                           |
 | =s-r=          | Reset: leave char mode and fullscreen (=exwm-reset=)                                    |
-| =s-g=          | Quit the current command (=keyboard-quit=)                                              |
+| =s-g=          | Close the open prompt, such as =s-w='s or =s-d='s, or quit the current command (=wm/quit=) |
 | =s-t=          | Tab bar on or off (=tab-bar-mode=)                                                      |
 | =s-<f5>=       | Detect displays again (=wm/reset-displays=)                                             |
 
