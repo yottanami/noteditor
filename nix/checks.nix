@@ -388,19 +388,29 @@ in
 
   # The window-manager theme's text and syntax colours reach WCAG 4.5:1 on
   # its orange, and it's still orange with a black footer (ideas#1161).
-  # nix/wm-contrast.el runs on a real graphical frame (Xvfb), so Emacs
+  # nix/wm-contrast.el runs on a real graphical frame (one Xvfb), so Emacs
   # resolves every face itself, prints each ratio and exits 1 on a failure.
   wm-contrast =
     runCommand "noteditor-wm-contrast"
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xvfb-run
+          pkgs.xorg.xvfb
         ];
       }
       ''
         export HOME=$(mktemp -d) XDG_CONFIG_HOME=
-        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
+        # One X server for the whole check, used only once it says it's ready
+        # (-displayfd writes the display number when it accepts clients).
+        # A fresh xvfb-run per case raced its server's start and sometimes
+        # lost on a busy builder ("Cannot connect to X server").
+        Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp -noreset 3> display &
+        xvfb=$!
+        trap 'kill $xvfb 2>/dev/null || true' EXIT
+        for i in $(seq 100); do [ -s display ] && break; sleep 0.2; done
+        [ -s display ] || { echo "Xvfb didn't start"; exit 1; }
+        export DISPLAY=:$(cat display)
+        ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || { cat log; exit 1; }
         grep -E ':1|^background|^footer|^every' log
         touch $out
       '';
@@ -413,13 +423,23 @@ in
       {
         nativeBuildInputs = [
           pkgs.procps
-          pkgs.xvfb-run
+          pkgs.xorg.xvfb
         ];
       }
       ''
         export HOME=$(mktemp -d) XDG_CONFIG_HOME=
+        # One X server for the whole check, used only once it says it's ready
+        # (-displayfd writes the display number when it accepts clients).
+        # A fresh xvfb-run per case raced its server's start and sometimes
+        # lost on a busy builder ("Cannot connect to X server").
+        Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp -noreset 3> display &
+        xvfb=$!
+        trap 'kill $xvfb 2>/dev/null || true' EXIT
+        for i in $(seq 100); do [ -s display ] && break; sleep 0.2; done
+        [ -s display ] || { echo "Xvfb didn't start"; exit 1; }
+        export DISPLAY=:$(cat display)
         expect_fail() {   # expect_fail <case file> <face that must be named>
-          if WM_CONTRAST_PRELUDE=$1 xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1; then
+          if WM_CONTRAST_PRELUDE=$1 ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1; then
             echo "$1: the check passed, it should have failed"; cat log; exit 1
           fi
           grep -q "^below .*$2" log || { echo "$1: $2 isn't named"; cat log; exit 1; }
@@ -428,9 +448,44 @@ in
         expect_fail ${./wm-contrast-cases/type-face-dropped.el} font-lock-type-face
         expect_fail ${./wm-contrast-cases/master-theme.el} font-lock-comment-face
         expect_fail ${./wm-contrast-cases/grey-prompt.el} minibuffer-prompt
-        xvfb-run -a ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1
-        grep -q '^region .* on #8ED3FF' log || { echo "region isn't measured on #8ED3FF"; grep '^region' log; exit 1; }
+        ${noteditor}/bin/noteditor-wm -l ${./wm-contrast.el} > log 2>&1 || true
+        grep -q '^region .* on #8ED3FF' log || { echo "region isn't measured on #8ED3FF"; cat log; exit 1; }
         echo "region: $(grep '^region' log | tr -s ' ')"
         touch $out
       '';
+
+  # The launcher's tool directories survive exec-path-from-shell (ideas#1170):
+  # with a login shell whose PATH has none of the tools but adds its own
+  # qa-bin, nixd still resolves to the launcher's store path, the tool
+  # directories come first in the launcher's order, qa-bin is there too, and
+  # nothing is listed twice.  With exec-path-from-shell's variables off in
+  # user.el, PATH is the launcher's as is.
+  tool-path =
+    let
+      probe = ''(let* ((tools (split-string (or (getenv "NOTEDITOR_TOOL_PATH") "") ":" t)) (path (split-string (getenv "PATH") ":" t)) (norm (lambda (d) (directory-file-name d))) (ep (mapcar norm exec-path))) (princ (format "PROBE nixd=%s\nPROBE path=%s\nPROBE front=%s qabin=%s/%s dups=%s\n" (executable-find "nixd") (getenv "PATH") (and (equal (seq-take path (length tools)) tools) (equal (seq-take ep (length tools)) (mapcar norm tools))) (and (member (expand-file-name "~/qa-bin") path) t) (and (member (expand-file-name "~/qa-bin") ep) t) (/= (length ep) (length (delete-dups (copy-sequence ep)))))))'';
+    in
+    runCommand "noteditor-tool-path" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export XDG_CONFIG_HOME=
+      run() {   # run <user.el or ->
+        export HOME=$(mktemp -d) SHELL=${pkgs.bash}/bin/bash
+        mkdir -p $HOME/qa-bin
+        # The login shell's PATH: no tools, plus a directory of its own.
+        echo "export PATH=$HOME/qa-bin:${pkgs.coreutils}/bin" > $HOME/.bash_profile
+        if [ "$1" != - ]; then mkdir -p $HOME/.config/noteditor; echo "$1" > $HOME/.config/noteditor/user.el; fi
+        PATH=${pkgs.coreutils}/bin ${noteditor}/bin/noteditor --batch --eval '${probe}' > log 2>&1 || { cat log; exit 1; }
+        if grep -n 'Error\|error:' log; then exit 1; fi
+      }
+      want() { grep -qxF "PROBE $1" log || { echo "want: $1"; grep '^PROBE' log; exit 1; }; }
+
+      run -
+      grep '^PROBE' log
+      want "nixd=${pkgs.nixd}/bin/nixd"
+      want "front=t qabin=t/t dups=nil"
+
+      run "(setq exec-path-from-shell-variables nil)"
+      grep '^PROBE' log
+      want "nixd=${pkgs.nixd}/bin/nixd"
+      grep -q "^PROBE path=.*:${pkgs.coreutils}/bin$" log || { echo "PATH isn't the launcher's"; exit 1; }
+      touch $out
+    '';
 }
