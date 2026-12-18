@@ -52,7 +52,8 @@ in
       '';
       description = ''
         The contents of ~/.config/noteditor/user.el, which noteditor loads
-        after its own configuration.  Null leaves the file alone.
+        before its plugins, so it can set noteditor-disabled-plugins and
+        the like.  Null leaves the file alone.
       '';
     };
 
