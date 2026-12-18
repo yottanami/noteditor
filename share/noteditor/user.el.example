@@ -27,6 +27,14 @@
 ;; ---------------------------------------------------------------------------
 
 ;; ---------------------------------------------------------------------------
+;; Plugins.  Turn plugins (or whole categories) off at startup, no rebuild
+;; needed.  Names and categories are in nix/plugins.nix; core can't be turned
+;; off.  A plugin the build left out needs a rebuild with it enabled.
+;;
+;; (setq noteditor-disabled-plugins '(ai web))
+;; ---------------------------------------------------------------------------
+
+;; ---------------------------------------------------------------------------
 ;; Projects.  Where projectile looks for projects (empty by default).
 ;;
 ;; (setq projectile-project-search-path '("~/projects/"))

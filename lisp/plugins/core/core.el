@@ -20,7 +20,9 @@
 
 (defun core/initialize ()
   "Initialize Noteditor's package layer."
-  (pkg/initialize))
+  ;; Only the loaded plugins' packages (`noteditor-active-packages', set by
+  ;; noteditor-config.el); everything when there's no such list.
+  (pkg/initialize (bound-and-true-p noteditor-active-packages)))
 
 (provide 'plugins/core/core)
 ;;; plugins/core/core.el ends here

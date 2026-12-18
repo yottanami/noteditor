@@ -88,11 +88,62 @@ $NOTEDITOR_PLUGINS, else plugins.json in `noteditor-home'."
   "This session's name in the manifest's `sessions': \"wm\" or \"editor\"."
   (if (string= (getenv "NOTEDITOR_WM") "true") "wm" "editor"))
 
-(let ((session (noteditor-session)))
-  (dolist (plugin (noteditor-plugins))
-    (when (and (alist-get 'default plugin)
-               (member session (alist-get 'sessions plugin)))
-      (load-plugin (alist-get 'name plugin)))))
+;; Turning plugins off and on at run time, in user.el (ideas#1151).  Both take
+;; plugin names or category names, as symbols.  No rebuild is needed to turn a
+;; plugin off; one that isn't in the build needs a rebuild to turn on.
+(defvar noteditor-disabled-plugins nil
+  "Plugins (or categories) not to load, e.g. \='(org web).
+Core can't be turned off.")
+
+(defvar noteditor-enabled-plugins nil
+  "Plugins (or categories) to load that the build left out.
+Only says that they need a rebuild with them enabled.")
+
+(defun noteditor--named-p (plugin names)
+  "Whether PLUGIN's name or category is in NAMES."
+  (or (memq (intern (alist-get 'name plugin)) names)
+      (memq (intern (alist-get 'category plugin)) names)))
+
+(defun noteditor-session-plugins (plugins session)
+  "The PLUGINS this SESSION loads, in order, saying why any choice is ignored."
+  (let (out)
+    (dolist (plugin plugins)
+      (let ((name (alist-get 'name plugin))
+            (core (equal (alist-get 'category plugin) "core")))
+        (cond
+         ((and (noteditor--named-p plugin noteditor-disabled-plugins) core)
+          (message "Noteditor: %s is core and can't be turned off; loading it anyway" name)
+          (push plugin out))
+         ((noteditor--named-p plugin noteditor-disabled-plugins))
+         ((not (alist-get 'built plugin))
+          (when (noteditor--named-p plugin noteditor-enabled-plugins)
+            (message "Noteditor: plugin %s isn't in this build; rebuild with it enabled to use it" name)))
+         ((member session (alist-get 'sessions plugin))
+          (push plugin out)))))
+    (nreverse out)))
+
+(defvar noteditor-loaded-plugins nil
+  "The plugins this session loaded, from the manifest.")
+
+(defvar noteditor-active-packages nil
+  "Emacs packages whose autoloads this session activates.
+Those of every plugin in the build that isn't switched off, whichever session
+it belongs to (the window-manager session still has magit's commands, as
+before).  A plugin switched off leaves its packages, and their key bindings,
+inactive.")
+
+(let ((plugins (noteditor-plugins)))
+  (setq noteditor-loaded-plugins (noteditor-session-plugins plugins (noteditor-session)))
+  (setq noteditor-active-packages
+        (delete-dups
+         (mapcan (lambda (p)
+                   (when (and (alist-get 'built p)
+                              (or (equal (alist-get 'category p) "core")
+                                  (not (noteditor--named-p p noteditor-disabled-plugins))))
+                     (copy-sequence (alist-get 'emacsPackages p))))
+                 plugins))))
+(dolist (plugin noteditor-loaded-plugins)
+  (load-plugin (alist-get 'name plugin)))
 (run-hooks 'noteditor-after-plugins-hook)
 
 (provide 'noteditor)

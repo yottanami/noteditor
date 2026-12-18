@@ -112,6 +112,29 @@ two never drift apart. =nix flake check= checks the list against the tree.
 | window manager  | =wm=                                                           |
 | theme           | =theme=                                                        |
 
+*** Choosing plugins
+At build time, which also leaves the rest out of the Nix closure. A
+plugin's own switch wins over its category's; =core= can't be turned off:
+#+BEGIN_SRC nix
+noteditor.override {
+  plugins = {
+    web.enable = false;                 # a whole category
+    languages.java.enable = false;      # one plugin
+  };
+}
+#+END_SRC
+With the NixOS module, the same switches are options:
+=programs.noteditor.plugins.<category>.enable= and
+=programs.noteditor.plugins.<category>.<plugin>.enable=, each defaulting to the
+manifest.
+
+At run time, with no rebuild, in =user.el=:
+#+BEGIN_SRC emacs-lisp
+(setq noteditor-disabled-plugins '(ai web))   ; plugin or category names
+#+END_SRC
+A plugin switched off this way loads nothing and leaves none of its key
+bindings or commands, even though its packages are still in the build.
+
 The =wm= plugin is EXWM. It reconfigures displays automatically on monitor
 connect/disconnect. Some docks never send a hot-plug event when only the
 monitor cable (not the dock-laptop link) is unplugged/replugged, which leaves

@@ -16,17 +16,15 @@
       # Overlay exposing `pkgs.noteditor` (and `pkgs.noteditorEmacs`), so the
       # NixOS module's `mkPackageOption pkgs "noteditor"` resolves.
       overlays.default = final: prev: {
-        noteditorEmacs = final.callPackage ./nix/emacs.nix { };
-        noteditor = final.callPackage ./nix/package.nix {
-          noteditorEmacs = final.noteditorEmacs;
-        };
+        noteditor = final.callPackage ./nix/package.nix { };
+        noteditorEmacs = final.noteditor.emacs;
       };
 
       packages = forAllSystems (
         pkgs:
         let
-          noteditorEmacs = pkgs.callPackage ./nix/emacs.nix { };
-          noteditor = pkgs.callPackage ./nix/package.nix { inherit noteditorEmacs; };
+          noteditor = pkgs.callPackage ./nix/package.nix { };
+          noteditorEmacs = noteditor.emacs;
         in
         {
           default = noteditor;
@@ -49,13 +47,25 @@
         default = import ./shell.nix { inherit pkgs; };
       });
 
-      checks = forAllSystems (pkgs: {
-        # The plugin manifest matches the tree (ideas#1150).
-        manifest = pkgs.callPackage ./nix/manifest-check.nix {
-          inherit (self.packages.${pkgs.system}) noteditor noteditorEmacs;
-          src = ./.;
-        };
-      });
+      checks = forAllSystems (
+        pkgs:
+        {
+          # The plugin manifest matches the tree (ideas#1150).
+          manifest = pkgs.callPackage ./nix/manifest-check.nix {
+            inherit (self.packages.${pkgs.system}) noteditor noteditorEmacs;
+            src = ./.;
+          };
+        }
+        # Plugin choices (ideas#1151): minimal, full, bindings, nixos-plugins.
+        // import ./nix/checks.nix {
+          inherit pkgs;
+          inherit (pkgs) lib runCommand;
+          inherit (self.packages.${pkgs.system}) noteditor;
+          inherit (nixpkgs.lib) nixosSystem;
+          nixosModule = self.nixosModules.default;
+          overlay = self.overlays.default;
+        }
+      );
 
       nixosModules.default = ./nix/nixos-module.nix;
 

@@ -4,6 +4,4 @@
   pkgs ? import ./nix/pinned.nix,
 }:
 
-pkgs.callPackage ./nix/package.nix {
-  noteditorEmacs = pkgs.callPackage ./nix/emacs.nix { };
-}
+pkgs.callPackage ./nix/package.nix { }

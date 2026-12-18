@@ -16,3 +16,10 @@ jobs:
             experimental-features = nix-command flakes
       - run: nix flake check --all-systems
       - run: nix build .#noteditor
+      # Plugin choices (ideas#1151): only core, and every plugin, each started
+      # in emacs --batch.  Also part of `flake check'; named here so a red one
+      # says which.
+      - name: minimal build (core only) starts
+        run: nix build -L .#checks.x86_64-linux.minimal
+      - name: full build (every plugin) starts
+        run: nix build -L .#checks.x86_64-linux.full

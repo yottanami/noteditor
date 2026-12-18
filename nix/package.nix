@@ -6,11 +6,16 @@
   pkgs,
   stdenvNoCC,
   makeWrapper,
-  noteditorEmacs,
 
-  # The plugin manifest: the runtime tools and the launchers' environment
-  # come from it (ideas#1150), as does plugins.json, which Emacs reads.
-  plugins ? import ./plugins.nix,
+  # The plugin manifest: the Emacs packages, the runtime tools and the
+  # launchers' environment come from it (ideas#1150), as does plugins.json,
+  # which Emacs reads.
+  manifest ? import ./plugins.nix,
+
+  # Which plugins to build in, by category and plugin (ideas#1151), e.g.
+  #   { web.enable = false; languages.java.enable = false; }
+  # See nix/choices.nix.  A plugin left out isn't in the closure at all.
+  plugins ? { },
 
   # Extra runtime tools the user can append, e.g. a browser or media player
   # that is unfree or not in nixpkgs (brave, plexamp).
@@ -21,6 +26,15 @@
 }:
 
 let
+  resolved = import ./choices.nix {
+    inherit lib manifest;
+    choices = plugins;
+  };
+  enabledPlugins = lib.filter (p: p.enabled) resolved;
+
+  # An Emacs with the enabled plugins' packages only.
+  noteditorEmacs = pkgs.callPackage ./emacs.nix { plugins = enabledPlugins; };
+
   # A manifest tool to its package: a nixpkgs attribute name (a dotted name is
   # an attribute path), or { withPackages = "python3"; packages = [ ... ]; }
   # for an interpreter with its modules.
@@ -33,9 +47,13 @@ let
         (throw "noteditor: plugin manifest names tool `${spec}', which nixpkgs doesn't have")
         pkgs;
 
-  runtimeTools = map tool (lib.unique (lib.concatMap (p: p.tools) plugins)) ++ extraRuntimeInputs;
+  runtimeTools =
+    map tool (lib.unique (lib.concatMap (p: p.tools) enabledPlugins)) ++ extraRuntimeInputs;
 
   binPath = lib.makeBinPath runtimeTools;
+  # A build with no tools (only core) adds nothing to PATH: makeWrapper
+  # refuses an empty --prefix.
+  pathFlag = lib.optionalString (runtimeTools != [ ]) "--prefix PATH : ${binPath}";
 
   # Launcher environment the plugins ask for, as makeWrapper flags.
   envFlags = lib.concatStrings (
@@ -47,10 +65,14 @@ let
            lib.escapeShellArg ("${tool v.tool}" + lib.optionalString (v ? path) "/${v.path}")
          }"
       ) p.env
-    ) plugins
+    ) enabledPlugins
   );
 
-  pluginsJSON = builtins.toJSON plugins;
+  # Every plugin, with `built' saying whether this build has it, so Emacs can
+  # tell a plugin that was left out from one that doesn't exist.
+  pluginsJSON = builtins.toJSON (
+    map (p: builtins.removeAttrs p [ "enabled" ] // { built = p.enabled; }) resolved
+  );
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "noteditor";
@@ -90,7 +112,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set NOTEDITOR_WM false \
       --set NOTEDITOR_PLUGINS "$home/plugins.json" \
       ${envFlags} \
-      --prefix PATH : ${binPath} \
+      ${pathFlag} \
       --add-flags "$commonFlags"
 
     makeWrapper ${noteditorEmacs}/bin/emacs $out/bin/noteditor-wm \
@@ -100,7 +122,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --set-default XDG_CURRENT_DESKTOP noteditor \
       --set NOTEDITOR_PLUGINS "$home/plugins.json" \
       ${envFlags} \
-      --prefix PATH : ${binPath} \
+      ${pathFlag} \
       --add-flags "$commonFlags"
 
     # Desktop + session entries, with the @bindir@ placeholder resolved to
@@ -125,7 +147,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # noteditor as a selectable login session, the way every other WM is.
   passthru = {
     providedSessions = [ "noteditor" ];
-    inherit plugins runtimeTools;
+    inherit runtimeTools enabledPlugins;
+    manifest = resolved;
+    emacs = noteditorEmacs;
   };
 
   meta = {

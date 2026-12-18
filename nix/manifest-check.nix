@@ -23,6 +23,14 @@ let
     p: p.category == "core"
   ) (throw "noteditor: the manifest has no core plugin") plugins;
 
+  # Core is always on (ideas#1151): a manifest that switches it off by default
+  # fails here, not at someone's startup.
+  coreOn = lib.all (
+    p:
+    p.category != "core"
+    || lib.assertMsg p.default "noteditor: plugin `${p.name}' is core, so its manifest default must be true"
+  ) plugins;
+
   # An Emacs with only core's and this plugin's packages.
   emacsFor =
     p:
@@ -65,7 +73,7 @@ in
 # and tool resolved: an unknown name stops evaluation with that name.
 runCommand "noteditor-manifest-check" { } ''
   set -euo pipefail
-  : "${noteditor} ${noteditorEmacs}"
+  : "${noteditor} ${noteditorEmacs} ${lib.boolToString coreOn}"
   ${lib.concatMapStrings checkOne plugins}
   touch $out
 ''
