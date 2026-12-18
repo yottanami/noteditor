@@ -528,6 +528,22 @@ in
         ''
     );
 
+  # Every plugin has an entry in the README's Plugins section (ideas#1172),
+  # a "**** <name>" heading, so a new plugin can't skip it.
+  readme-plugins = runCommand "noteditor-readme-plugins" { } ''
+    awk '/^\*\* Plugins$/ { on = 1; next } /^\*\* / { on = 0 } on' ${../README.org} > section
+    [ -s section ] || { echo "README.org has no ** Plugins section"; exit 1; }
+    missing=
+    for p in ${lib.concatMapStringsSep " " (p: p.name) manifest}; do
+      grep -qxF "**** $p" section || missing="$missing $p"
+    done
+    [ -z "$missing" ] || { echo "plugins with no entry in README.org's Plugins section:$missing"; exit 1; }
+    echo "README.org's Plugins section has an entry for every plugin: ${
+      lib.concatMapStringsSep " " (p: p.name) manifest
+    }"
+    touch $out
+  '';
+
   # Global modes a plugin turns on in `:config' are on after startup
   # (ideas#1174): pkg/use defers, so each needs something that loads it.
   # which-key, company and yasnippet at startup, company-box with company,
