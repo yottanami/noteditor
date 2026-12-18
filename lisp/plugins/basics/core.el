@@ -104,7 +104,10 @@
 
   (pkg/use treemacs)
 
+  ;; `:defer nil': `pkg/use' defers otherwise, and nothing else loads
+  ;; which-key, so the mode never came on (ideas#1174).
   (pkg/use which-key
+    :defer nil
     :config
     (which-key-mode))
 
