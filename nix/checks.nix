@@ -269,6 +269,32 @@ in
       touch $out
     '';
 
+  # A `firstOf' tool takes the first name nixpkgs has (ideas#1184): here the
+  # TypeScript plugins get `typescript_5', and with a nixpkgs that has no
+  # `typescript_5' (an older tree, like the one yottanix pins) they get
+  # `typescript' instead of failing to evaluate.
+  tool-first-of =
+    let
+      outs = pkg: map (t: t.outPath) pkg.runtimeTools;
+      withoutTs5 = noteditor.override {
+        callPackage = lib.callPackageWith (builtins.removeAttrs pkgs [ "typescript_5" ]);
+      };
+    in
+    assert lib.assertMsg (builtins.elem pkgs.typescript_5.outPath (
+      outs noteditor
+    )) "noteditor: the TypeScript plugins don't use typescript_5";
+    assert lib.assertMsg (
+      pkgs.typescript_5.outPath == pkgs.typescript.outPath
+      || !(builtins.elem pkgs.typescript.outPath (outs noteditor))
+    ) "noteditor: typescript is on PATH next to typescript_5";
+    assert lib.assertMsg (builtins.elem pkgs.typescript.outPath (
+      outs withoutTs5
+    )) "noteditor: without typescript_5, the TypeScript plugins don't fall back to typescript";
+    runCommand "noteditor-tool-first-of" { } ''
+      echo "typescript_5 here: ${pkgs.typescript_5.name}; without it: ${pkgs.typescript.name}"
+      touch $out
+    '';
+
   # Each fast-dial key runs the app it's set to (ideas#1152): noteditor-wm in
   # batch, each key's command run with `wm/launch' recording instead of
   # starting anything.  First with the defaults (master's apps), then with

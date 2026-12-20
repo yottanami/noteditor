@@ -70,30 +70,39 @@ let
   noteditorEmacs = callPackage ./emacs.nix { plugins = enabledPlugins; };
 
   # A nixpkgs package by attribute name (a dotted name is an attribute path),
-  # through callPackage, since the package takes no `pkgs'.  A name nixpkgs
-  # doesn't have stops evaluation with it.
-  pkg =
-    name:
+  # through callPackage, since the package takes no `pkgs'.  `orElse' is what
+  # a name nixpkgs doesn't have gives.
+  lookup =
+    name: orElse:
     let
       path = lib.splitString "." name;
       top = lib.head path;
     in
-    lib.attrByPath path
-      (throw "noteditor: plugin manifest names tool `${name}', which nixpkgs doesn't have")
-      (
-        callPackage (lib.setFunctionArgs (args: lib.optionalAttrs (args ? ${top}) { ${top} = args.${top}; })
-          {
-            ${top} = true;
-          }
-        ) { }
-      );
+    lib.attrByPath path orElse (
+      callPackage (lib.setFunctionArgs (args: lib.optionalAttrs (args ? ${top}) { ${top} = args.${top}; })
+        {
+          ${top} = true;
+        }
+      ) { }
+    );
+
+  # A name nixpkgs doesn't have stops evaluation with it.
+  pkg =
+    name:
+    lookup name (throw "noteditor: plugin manifest names tool `${name}', which nixpkgs doesn't have");
 
   # A manifest tool to its package: a nixpkgs attribute name (a dotted name is
-  # an attribute path), or { withPackages = "python3"; packages = [ ... ]; }
-  # for an interpreter with its modules.
+  # an attribute path), { withPackages = "python3"; packages = [ ... ]; } for
+  # an interpreter with its modules, or { firstOf = [ ... ]; } for the first
+  # of several names that this nixpkgs has (ideas#1184: an older nixpkgs has
+  # no `typescript_5').
   tool =
     spec:
-    if builtins.isAttrs spec then
+    if builtins.isAttrs spec && spec ? firstOf then
+      lib.foldr (name: rest: lookup name rest) (throw "noteditor: plugin manifest names tools ${
+        lib.concatMapStringsSep " or " (n: "`${n}'") spec.firstOf
+      }, which nixpkgs has none of") spec.firstOf
+    else if builtins.isAttrs spec then
       (pkg spec.withPackages).withPackages (ps: map (m: ps.${m}) spec.packages)
     else
       pkg spec;

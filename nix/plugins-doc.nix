@@ -13,7 +13,11 @@ let
 
   tool =
     t:
-    if builtins.isAttrs t then
+    if builtins.isAttrs t && t ? firstOf then
+      "${code (lib.head t.firstOf)} (or ${
+        lib.concatMapStringsSep ", " code (lib.tail t.firstOf)
+      } where nixpkgs lacks it)"
+    else if builtins.isAttrs t then
       "${code t.withPackages} with ${lib.concatStringsSep ", " t.packages}"
     else
       code t;
