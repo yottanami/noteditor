@@ -13,9 +13,10 @@
 #   description    one line
 #   emacsPackages  attribute names in emacsPackages (or in nix/emacs.nix's
 #                  `extraEmacsPackages', for the ones nixpkgs doesn't have)
-#   tools          nixpkgs attribute names put on the launchers' PATH, or
+#   tools          nixpkgs attribute names put on the launchers' PATH,
 #                  { withPackages = "python3"; packages = [ ... ]; } for an
-#                  interpreter with its modules
+#                  interpreter with its modules, or { firstOf = [ ... ]; } for
+#                  the first of several names the nixpkgs in use has
 #   env            launcher environment: NAME = { tool = "<attr>"; path = "sub/dir"; }
 #   file           the elisp it loads, relative to lisp/
 #   default        on unless switched off
@@ -205,7 +206,14 @@ in
       "typescript-language-server"
       # TypeScript 5, not nixpkgs' `typescript' (7.0, the native compiler):
       # 7 has no tsserver, which typescript-language-server runs (ideas#1175).
-      "typescript_5"
+      # An older nixpkgs has no `typescript_5', and its `typescript' is still
+      # 5 (ideas#1184).
+      {
+        firstOf = [
+          "typescript_5"
+          "typescript"
+        ];
+      }
       "nodejs"
     ];
   })
@@ -215,8 +223,13 @@ in
     description = "JavaScript: typescript-language-server";
     tools = [
       "typescript-language-server"
-      # Its tsserver, as for the typescript plugin (ideas#1175).
-      "typescript_5"
+      # Its tsserver, as for the typescript plugin (ideas#1175, ideas#1184).
+      {
+        firstOf = [
+          "typescript_5"
+          "typescript"
+        ];
+      }
       "nodejs"
     ];
   })
