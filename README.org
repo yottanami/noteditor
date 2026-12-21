@@ -7,6 +7,8 @@ terminal sit in Emacs buffers next to your code. It's for people who live in
 Emacs and use Nix: every Emacs package and every tool it uses comes from
 nixpkgs at build time, so nothing is downloaded when it runs.
 
+Noteditor started from [[https://fg42.org][FG42]], the open-source Emacs distribution.
+
 [[./share/images/screenshot.png]]
 
 # The screenshot is the VM test's capture; regenerate it with
